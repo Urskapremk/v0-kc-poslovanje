@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import useSWR, { mutate } from 'swr'
-import { Receipt, Plus, Trash2, ExternalLink, ChevronDown, ChevronRight, ChevronLeft, FileText, Pencil, Check, X, Layers, Languages, Loader2, ImagePlus, ScanLine, Merge, Mail, Building2, Send, CreditCard, Smartphone, Banknote, Printer, Maximize2, Scissors, Search, Stamp } from 'lucide-react'
+import { Receipt, Plus, Trash2, ExternalLink, ChevronDown, ChevronRight, FileText, Pencil, Check, X, Layers, Languages, Loader2, ImagePlus, ScanLine, Merge, Mail, Building2, Send, CreditCard, Smartphone, Banknote, Printer, Maximize2, Scissors, Search, Stamp } from 'lucide-react'
 import {
   getStroskiReceipts,
   deleteStroskiReceipt,
@@ -487,8 +487,11 @@ export default function StroskiArhivTab({ year, month }: { year: number; month: 
     const pages = r.pages.length > 0 ? r.pages : [{ pathname: r.pathname, fileName: r.fileName }]
     setViewer({ pages, index, title: r.description || 'Račun' })
   }
-  const viewerPrev = () => setViewer((v) => (v ? { ...v, index: (v.index - 1 + v.pages.length) % v.pages.length } : v))
-  const viewerNext = () => setViewer((v) => (v ? { ...v, index: (v.index + 1) % v.pages.length } : v))
+
+  useEffect(() => {
+    if (!viewer) return
+    document.getElementById(`stroski-sheet-${viewer.index}`)?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [viewer])
 
   // Doda nove strani (fotografije) k obstoječemu računu
   async function handleAddPages(id: string, files: FileList | null) {
@@ -996,31 +999,49 @@ export default function StroskiArhivTab({ year, month }: { year: number; month: 
                             {selectedIds.has(r.id) && <Check className="h-3.5 w-3.5" />}
                           </button>
                         )}
-                        {/* Sličica / ikona (z značko števila strani) */}
-                        <a
-                          href={`/api/image?pathname=${encodeURIComponent(r.pathname)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="relative flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-black/30"
-                          title="Odpri račun"
-                        >
-                          {isImage(r.pathname) ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={`/api/image?pathname=${encodeURIComponent(r.pathname)}`}
-                              alt="Račun"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <FileText className="h-5 w-5 text-white/40" />
-                          )}
-                          {r.pages.length > 1 && (
+                        {/* Sličica. Več strani odpre vse liste; en list odpre datoteko. */}
+                        {r.pages.length > 1 ? (
+                          <button
+                            type="button"
+                            onClick={() => openViewer(r, 0)}
+                            className="relative flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-black/30"
+                            title="Odpri vse strani"
+                          >
+                            {isImage(r.pathname) ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={`/api/image?pathname=${encodeURIComponent(r.pathname)}`}
+                                alt="Račun"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <FileText className="h-5 w-5 text-white/40" />
+                            )}
                             <span className="absolute bottom-0 right-0 flex items-center gap-0.5 rounded-tl-md bg-[#c59b5b] px-1 py-0.5 text-[9px] font-bold text-[#152329]">
                               <Layers className="h-2.5 w-2.5" />
                               {r.pages.length}
                             </span>
-                          )}
-                        </a>
+                          </button>
+                        ) : (
+                          <a
+                            href={`/api/image?pathname=${encodeURIComponent(r.pathname)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="relative flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-black/30"
+                            title="Odpri račun"
+                          >
+                            {isImage(r.pathname) ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={`/api/image?pathname=${encodeURIComponent(r.pathname)}`}
+                                alt="Račun"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <FileText className="h-5 w-5 text-white/40" />
+                            )}
+                          </a>
+                        )}
 
                         {editId === r.id ? (
                           <div className="flex flex-1 flex-col gap-3">
@@ -1232,15 +1253,26 @@ export default function StroskiArhivTab({ year, month }: { year: number; month: 
                             >
                               <Layers className="h-4 w-4" />
                             </button>
-                            <a
-                              href={`/api/image?pathname=${encodeURIComponent(r.pathname)}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="rounded-lg p-2 text-white/40 transition-all hover:bg-white/10 hover:text-white"
-                              title="Odpri"
-                            >
-                              <ExternalLink className="h-4 w-4" />
-                            </a>
+                            {r.pages.length > 1 ? (
+                              <button
+                                type="button"
+                                onClick={() => openViewer(r, 0)}
+                                className="rounded-lg p-2 text-white/40 transition-all hover:bg-white/10 hover:text-white"
+                                title="Odpri vse strani"
+                              >
+                                <ExternalLink className="h-4 w-4" />
+                              </button>
+                            ) : (
+                              <a
+                                href={`/api/image?pathname=${encodeURIComponent(r.pathname)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded-lg p-2 text-white/40 transition-all hover:bg-white/10 hover:text-white"
+                                title="Odpri"
+                              >
+                                <ExternalLink className="h-4 w-4" />
+                              </a>
+                            )}
                             <button onClick={() => startEdit(r)} className="rounded-lg p-2 text-white/40 transition-all hover:bg-white/10 hover:text-white" title="Uredi">
                               <Pencil className="h-4 w-4" />
                             </button>
@@ -1654,75 +1686,63 @@ export default function StroskiArhivTab({ year, month }: { year: number; month: 
           <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3" onClick={(e) => e.stopPropagation()}>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-white">{viewer.title}</p>
-              <p className="text-xs text-white/50">Stran {viewer.index + 1} od {viewer.pages.length}</p>
+              <p className="text-xs text-white/50">
+                {viewer.pages.length > 1 ? `${viewer.pages.length} strani` : 'Stran 1'}
+              </p>
             </div>
             <div className="flex items-center gap-2">
-              <a
-                href={`/api/image?pathname=${encodeURIComponent(viewer.pages[viewer.index].pathname)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg bg-white/5 p-2 text-white/60 transition-all hover:bg-white/10 hover:text-white"
-                title="Odpri v novem zavihku"
-              >
-                <ExternalLink className="h-4 w-4" />
-              </a>
+              {viewer.pages.length === 1 && (
+                <a
+                  href={`/api/image?pathname=${encodeURIComponent(viewer.pages[0].pathname)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg bg-white/5 p-2 text-white/60 transition-all hover:bg-white/10 hover:text-white"
+                  title="Odpri v novem zavihku"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              )}
               <button onClick={() => setViewer(null)} className="rounded-lg bg-white/5 p-2 text-white/60 transition-all hover:bg-white/10 hover:text-white" title="Zapri">
                 <X className="h-4 w-4" />
               </button>
             </div>
           </div>
-          <div className="relative flex flex-1 items-center justify-center overflow-hidden p-4" onClick={(e) => e.stopPropagation()}>
-            {viewer.pages.length > 1 && (
-              <button
-                onClick={viewerPrev}
-                className="absolute left-4 z-10 rounded-full bg-white/10 p-3 text-white transition-all hover:bg-white/20"
-                title="Prejšnja stran"
+          <div className="flex min-h-0 flex-1 gap-4 overflow-auto p-4" onClick={(e) => e.stopPropagation()}>
+            {viewer.pages.map((p, i) => (
+              <figure
+                key={`${p.pathname}-${i}`}
+                id={`stroski-sheet-${i}`}
+                className="flex min-w-[min(100%,28rem)] flex-1 flex-col items-center gap-2"
               >
-                <ChevronLeft className="h-6 w-6" />
-              </button>
-            )}
-            {isImage(viewer.pages[viewer.index].pathname) ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={`/api/image?pathname=${encodeURIComponent(viewer.pages[viewer.index].pathname)}`}
-                alt={`Stran ${viewer.index + 1}`}
-                className="max-h-full max-w-full object-contain"
-              />
-            ) : (
-              <iframe
-                src={`/api/image?pathname=${encodeURIComponent(viewer.pages[viewer.index].pathname)}`}
-                className="h-full w-full rounded-lg bg-white"
-                title={`Stran ${viewer.index + 1}`}
-              />
-            )}
-            {viewer.pages.length > 1 && (
-              <button
-                onClick={viewerNext}
-                className="absolute right-4 z-10 rounded-full bg-white/10 p-3 text-white transition-all hover:bg-white/20"
-                title="Naslednja stran"
-              >
-                <ChevronRight className="h-6 w-6" />
-              </button>
-            )}
+                <figcaption className="flex items-center gap-2 text-xs font-medium tracking-wide text-white/70">
+                  Stran {i + 1}
+                  <a
+                    href={`/api/image?pathname=${encodeURIComponent(p.pathname)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded p-1 text-white/50 hover:bg-white/10 hover:text-white"
+                    title={`Odpri stran ${i + 1} v novem zavihku`}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </figcaption>
+                {isImage(p.pathname) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/image?pathname=${encodeURIComponent(p.pathname)}`}
+                    alt={`Stran ${i + 1}`}
+                    className="max-h-[78vh] w-full object-contain"
+                  />
+                ) : (
+                  <iframe
+                    src={`/api/image?pathname=${encodeURIComponent(p.pathname)}`}
+                    className="h-[78vh] w-full rounded-lg bg-white"
+                    title={`Stran ${i + 1}`}
+                  />
+                )}
+              </figure>
+            ))}
           </div>
-          {viewer.pages.length > 1 && (
-            <div className="flex justify-center gap-2 border-t border-white/10 px-4 py-3" onClick={(e) => e.stopPropagation()}>
-              {viewer.pages.map((p, i) => (
-                <button
-                  key={i}
-                  onClick={() => setViewer((v) => (v ? { ...v, index: i } : v))}
-                  className={`h-14 w-11 overflow-hidden rounded border transition-all ${i === viewer.index ? 'border-[#c59b5b]' : 'border-white/15 opacity-50 hover:opacity-100'}`}
-                >
-                  {isImage(p.pathname) ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={`/api/image?pathname=${encodeURIComponent(p.pathname)}`} alt={`Stran ${i + 1}`} className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-black/40"><FileText className="h-4 w-4 text-white/40" /></div>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       )}
     </div>
