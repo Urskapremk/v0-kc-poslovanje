@@ -388,6 +388,8 @@ export function generateKitchenSchedule(year: number, month: number): DaySchedul
     if (date >= NEW_PATTERN_START && Object.prototype.hasOwnProperty.call(assignments, 'Verginie')) {
       assignments['Verginie'] = offset === 1 ? 'OFF' : 'MORNING'
     }
+    // 1 December 2026: Nazirah is on leave and Verginie is off, so Vali covers the morning.
+    if (date === '2026-12-01' && assignments[VALI]) assignments[VALI] = 'MORNING'
     result.push({ date, assignments })
   }
 
