@@ -316,16 +316,14 @@ function applyThreeShiftPattern(a: Record<string, KitchenShift>, offset: number)
     if (!(p in a)) return
     a[p] = isOff(p) ? 'OFF' : s
   }
-  const hasNoli = NOLI in a
   set('Nazirah', 'EARLY')
   set(NOLI, 'EARLY')
   set('Anifa', isOff('Angelina') ? 'EVENING' : 'MIDDAY')
   set('Angelina', 'EVENING')
-  // Without Noli (from December 2026) Vali takes Noli's morning shift; on Anifa's or
-  // Angelina's day off Vali still covers midday.
+  // Verginie covers the morning from December 2026, so Vali stays on the evening
+  // shift; on Anifa's or Angelina's day off Vali covers midday.
   const coversMidday = isOff('Anifa') || isOff('Angelina')
-  const valiShift: KitchenShift = coversMidday ? 'MIDDAY' : hasNoli ? 'EVENING' : 'EARLY'
-  set(VALI, valiShift)
+  set(VALI, coversMidday ? 'MIDDAY' : 'EVENING')
 }
 
 /**
