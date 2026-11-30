@@ -146,8 +146,12 @@ export function getKitchenCore(year: number, month: number): KitchenStaff[] {
   if (period === 'B') return ['Anifa', 'Selvera', 'Nazirah', 'Francia']
   // Period C: Selvera left; Verginie (chef, morning) + Justin (assist, afternoon)
   // joined; Angelina back (always afternoon, split shift).
-  // From November 2026 the three-shift pattern has no place for Verginie.
-  if (year > 2026 || (year === 2026 && month >= 11)) {
+  // From December 2026 Verginie is back, working mornings (day off on offset 1).
+  if (year > 2026 || (year === 2026 && month >= 12)) {
+    return ['Anifa', 'Verginie', 'Angelina', 'Nazirah']
+  }
+  // November 2026: the three-shift pattern has no place for Verginie.
+  if (year === 2026 && month === 11) {
     return ['Anifa', 'Angelina', 'Nazirah']
   }
   // From October 2026 Francia and Justin are no longer in the kitchen.
