@@ -161,6 +161,10 @@ export function getKitchenCore(year: number, month: number): KitchenStaff[] {
 // (students only from September 2026 / period C).
 export function getKitchenStudents(year: number, month: number): string[] {
   if (getKitchenPeriod(year, month) !== 'C') return []
+  // From December 2026 Noli is no longer in the kitchen either.
+  if (year > 2026 || (year === 2026 && month >= 12)) {
+    return KITCHEN_STUDENTS.filter((s) => s !== 'Severin Avilaza' && s !== 'Noeline Anjara')
+  }
   // From October 2026 Severin is no longer in the kitchen.
   if (year > 2026 || (year === 2026 && month >= 10)) {
     return KITCHEN_STUDENTS.filter((s) => s !== 'Severin Avilaza')
@@ -305,13 +309,18 @@ function applyThreeShiftPattern(a: Record<string, KitchenShift>, offset: number)
   for (const p of Object.keys(a)) a[p] = 'OFF'
   const isOff = (p: string) => THREE_SHIFT_OFF_OFFSET[p] === offset
   const set = (p: string, s: KitchenShift) => {
+    if (!(p in a)) return
     a[p] = isOff(p) ? 'OFF' : s
   }
+  const hasNoli = NOLI in a
   set('Nazirah', 'EARLY')
   set(NOLI, 'EARLY')
   set('Anifa', isOff('Angelina') ? 'EVENING' : 'MIDDAY')
   set('Angelina', 'EVENING')
-  set(VALI, isOff('Anifa') || isOff('Angelina') ? 'MIDDAY' : 'EVENING')
+  // Without Noli (from December 2026) Vali covers the morning on Nazirah's day off.
+  const valiShift: KitchenShift =
+    !hasNoli && isOff('Nazirah') ? 'EARLY' : isOff('Anifa') || isOff('Angelina') ? 'MIDDAY' : 'EVENING'
+  set(VALI, valiShift)
 }
 
 /**
