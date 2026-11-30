@@ -40,6 +40,15 @@ function reserveForWeek(_weekIndex: number): Gardener {
   return 'KD'
 }
 
+// KD stopped working as a gardener from December 2026.
+function kdLeft(year: number, month: number): boolean {
+  return year > 2026 || (year === 2026 && month >= 12)
+}
+
+export function gardenersForMonth(year: number, month: number): Gardener[] {
+  return kdLeft(year, month) ? GARDENERS.filter((g) => g !== 'KD') : [...GARDENERS]
+}
+
 export const HOURS_PER_POST = 6.5
 
 // Hours per worked post. All four posts now run 6.5h:
@@ -67,10 +76,35 @@ export function generateGardenerSchedule(year: number, month: number): DaySchedu
   const result: DaySchedule[] = []
 
   const usesFixedPattern = year > 2026 || (year === 2026 && month >= 10)
+  const withoutKd = kdLeft(year, month)
 
   for (let day = 1; day <= lastDay; day++) {
     const dayIndex = day - 1
     const weekIndex = Math.floor(dayIndex / 7)
+
+    // From December 2026 KD no longer works: Maxim takes the garden AM post,
+    // Hijaldo stays on garden PM, Francelj and Velo swap beach AM/PM weekly.
+    // When a beach gardener is off, Maxim covers the beach (beach is always
+    // staffed); when a garden gardener is off, that garden post stays empty.
+    if (withoutKd) {
+      const assignments: Record<string, GardenPost> = {
+        Hijaldo: 'GARDEN_PM',
+        Maxim: 'GARDEN_AM',
+        Francelj: weekIndex % 2 === 0 ? 'BEACH_AM' : 'BEACH_PM',
+        Velo: weekIndex % 2 === 0 ? 'BEACH_PM' : 'BEACH_AM',
+      }
+      const offOrder: Gardener[] = ['Hijaldo', 'Francelj', 'Velo', 'Maxim']
+      const offMod = dayIndex % 7
+      const offGardener = offMod < offOrder.length ? offOrder[offMod] : null
+      if (offGardener) {
+        const vacated = assignments[offGardener]
+        assignments[offGardener] = 'OFF'
+        if (!isGarden(vacated)) assignments.Maxim = vacated
+      }
+      const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+      result.push({ date, assignments })
+      continue
+    }
 
     // From October 2026: Hijaldo always garden PM, KD always garden AM,
     // Francelj and Velo swap beach AM/PM weekly, Maxim covers whoever is off.
