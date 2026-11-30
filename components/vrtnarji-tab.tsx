@@ -6,6 +6,7 @@ import useSWR from 'swr'
 import { Calendar, Printer, Info, FileText, ChevronDown } from 'lucide-react'
 import {
   GARDENERS,
+  gardenersForMonth,
   POST_LABELS,
   POST_LABELS_FR,
   hoursForPost,
@@ -59,7 +60,10 @@ export default function VrtnarjiTab({
 
   const { data: staffMembers } = useSWR('all-staff-members', getAllStaffMembers)
   const endByName = useMemo(() => endDatesFor(GARDENERS, staffMembers ?? []), [staffMembers])
-  const roster = useMemo(() => keptInMonth(GARDENERS, endByName, year, month), [endByName, year, month])
+  const roster = useMemo(
+    () => keptInMonth(gardenersForMonth(year, month), endByName, year, month),
+    [endByName, year, month],
+  )
   const schedule = useMemo(() => generateGardenerSchedule(year, month), [year, month])
   const stats = useMemo(() => computeGardenerStats(schedule), [schedule])
   const printStats = useMemo(
