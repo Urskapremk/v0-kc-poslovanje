@@ -8,7 +8,7 @@ import { eq, and, or, lte, gte, desc, isNull, isNotNull, sql } from 'drizzle-orm
 import { revalidatePath } from 'next/cache'
 import { unpaySupplier } from './supplier-payment'
 import { unpayFanja } from './fanja-payment'
-import { dilipFullBoatAr, dilipOwesFullBoatPrice } from '@/lib/dilip-excursion'
+import { dilipFullBoatAr, dilipOwesFullBoatPrice, soloPayAr } from '@/lib/dilip-excursion'
 import { excursionLineParts, excursionLineTotalAr, matchExcursionLineBooking, type ExcursionLinePartKey } from '@/lib/excursion-line-price'
 import { readOverrideAr, supplierAmountAr } from '@/lib/supplier-override'
 import { ensureSupplierOverrideColumns } from '@/lib/supplier-override-columns'
@@ -3138,6 +3138,7 @@ export async function getArchivedExcursions() {
     const dilipPayment = dilipOverride != null
       ? Number(dilipOverride)
       : baseDilipPayment > 0 ? baseDilipPayment + extraGuideAr : 0
+    const soloPayment = soloPayAr(excursionName, guidePrice)
     const entranceTotalAr = Math.round((excType?.entranceFeeAr || 0) * totalPax)
     // Kosilo NEPOSREDNO v Ar iz cenika ponudnika (pricePerPersonAr × pax), da se izognemo
     // round-trip zaokroževanju Ar→EUR→Ar (70.000 → 69.984). Rezerva: stara EUR cena × tečaj.
@@ -3161,6 +3162,7 @@ export async function getArchivedExcursions() {
     // Supplier payment refKeys for NON-Fanja excursions — one ledger per recipient.
     // Must match the pending IZLETI card so payments sync both ways.
     const dilipRefKey = `excursion:${groupKey}:dilip`
+    const soloRefKey = `excursion:${groupKey}:solo`
     const lunchRefKey = `excursion:${groupKey}:lunch`
     const entranceRefKey = `excursion:${groupKey}:entrance`
 
@@ -3179,6 +3181,7 @@ export async function getArchivedExcursions() {
       isFanja,
       fanjaPayment,
       dilipPayment,
+      soloPayment,
       lunchTotal,
       lunchManual: lunchOverride != null,
       entranceTotalAr,
@@ -3190,9 +3193,11 @@ export async function getArchivedExcursions() {
       fanjaPaidAmountAr: first.fanjaPaidAmountAr ? Number(first.fanjaPaidAmountAr) : 0,
       // Non-Fanja supplier payments (Dilip / lunch / entrance)
       dilipRefKey,
+      soloRefKey,
       lunchRefKey,
       entranceRefKey,
       dilipPaid: (!isFanja && dilipPayment > 0) ? paidFor(dilipRefKey) : null,
+      soloPaid: (!isFanja && soloPayment > 0) ? paidFor(soloRefKey) : null,
       // A recorded lunch payment stays visible after the owed amount is set to 0.
       lunchPaid: (!isFanja && (lunchTotal > 0 || payByKey.has(lunchRefKey))) ? paidFor(lunchRefKey) : null,
       entrancePaid: (!isFanja && entranceTotalAr > 0) ? paidFor(entranceRefKey) : null,

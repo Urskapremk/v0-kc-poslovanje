@@ -12,7 +12,7 @@ import { SplitStayPanel } from "@/components/split-stay-panel";
 import { ReservedExcursionPrices } from "@/components/reserved-excursion-prices";
 import { stayPeopleForCheckin, type BungalowPeopleMap, type BungalowPerson } from "@/lib/bungalow-people";
 import { foreignStayCurrency, splitStayPayments } from "@/lib/foreign-stay";
-  import { dilipFullBoatAr, dilipOwesFullBoatPrice } from "@/lib/dilip-excursion";
+  import { dilipFullBoatAr, dilipOwesFullBoatPrice, soloPayAr } from "@/lib/dilip-excursion";
   import { readOverrideAr, supplierAmountAr } from "@/lib/supplier-override";
   import { SupplierAmountOverride } from "@/components/supplier-amount-override";
   import { guidePhoneFromNotes, isDayBeforeOrArrival } from "@/lib/arrival-alert";
@@ -10529,6 +10529,8 @@ function GuestCard() {
                   const dilipPayment = dilipOverride != null
                     ? Number(dilipOverride)
                     : baseDilipPayment > 0 ? baseDilipPayment + extraGuideAr : 0;
+                  // Fishing: Solo is paid the guide amount on his own line. Not part of Dilip.
+                  const soloPayment = soloPayAr(item.excursionName, guidePrice);
                   const setExtraGuides = async (n: number) => {
                     await Promise.all(members.map((m, mi) =>
                       updateExcursionBooking(m.excursion.id, { extraGuides: mi === 0 ? n : 0 })
@@ -10679,6 +10681,12 @@ function GuestCard() {
                                 }}
                               />
                             </div>
+                            {soloPayment > 0 && (
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] text-[#2b2622]/55">Solo</span>
+                                <span className="text-[11px] font-semibold whitespace-nowrap" style={{ color: '#7a6248' }}>{ar(soloPayment)}</span>
+                              </div>
+                            )}
                             {!isFanjaExcursion && guidePrice > 0 && (
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-[10px] text-[#2b2622]/55">
@@ -10917,11 +10925,12 @@ function GuestCard() {
                           {!isFanjaExcursion && (() => {
                             const groupKey = excursionGroupKey;
                             const excLabel = (who: string) => `Izlet ${item.excursionName || ''} (${who}) — ${members.map(m => `${bungalowDisplayName(m.reservation.bungalow)} / ${m.reservation.guestName}`).join(', ')}`.slice(0, 200);
-                            const hasAny = dilipPayment > 0 || lunchTotal > 0 || entranceTotalAr > 0 || Boolean(lunchPaid);
+                            const hasAny = dilipPayment > 0 || soloPayment > 0 || lunchTotal > 0 || entranceTotalAr > 0 || Boolean(lunchPaid);
                             if (!hasAny) return null;
                             return (
                               <div className="mt-2 space-y-1.5">
                                 {dilipPayment > 0 && renderSupplierPay(`excursion:${groupKey}:dilip`, 'dilip', dilipPayment, dilipPayLabel, excLabel('Dilip'), '#3f6b7d')}
+                                {soloPayment > 0 && renderSupplierPay(`excursion:${groupKey}:solo`, 'solo', soloPayment, 'Solo', excLabel('Solo'), '#7a6248')}
                                 {(lunchTotal > 0 || lunchPaid) && renderSupplierPay(lunchPayRef, 'lunch', lunchTotal, 'Vodiču za kosilo', excLabel('kosilo'), '#8f6d3a')}
                                 {entranceTotalAr > 0 && renderSupplierPay(`excursion:${groupKey}:entrance`, 'entrance', entranceTotalAr, `Skiperju za vstopnino (${totalPax} os)`, excLabel('vstopnina'), '#a8543a')}
                               </div>

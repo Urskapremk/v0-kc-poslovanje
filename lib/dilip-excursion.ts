@@ -46,6 +46,15 @@ export function dilipFullBoatAr(boatPriceAr: number): number {
   return Math.max(0, Math.round(boatPriceAr || 0))
 }
 
+/**
+ * Solo's own pay on Fishing. The guide amount from the price list,
+ * shown as its own line. It is not added to Dilip.
+ */
+export function soloPayAr(excursionName: string | null | undefined, guidePriceAr: number): number {
+  if (!isFishingExcursion(excursionName)) return 0
+  return Math.max(0, Math.round(guidePriceAr || 0))
+}
+
 /** Navadna formula. Drugih izletov ne spreminja. */
 export function standardDilipSupplierAr(boatPriceAr: number, guidePriceAr: number): number {
   return Math.round((boatPriceAr - guidePriceAr) * 0.9) + guidePriceAr

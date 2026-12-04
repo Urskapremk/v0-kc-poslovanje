@@ -355,6 +355,7 @@ export default function ArhivIzletiPage() {
                       ? [{ amt: e.fanjaPayment, paid: !!e.fanjaPaidAt }]
                       : [
                           { amt: e.dilipPayment, paid: e.dilipPaid },
+                          { amt: e.soloPayment, paid: e.soloPaid },
                           { amt: e.lunchTotal, paid: e.lunchPaid },
                           { amt: e.entranceTotalAr, paid: e.entrancePaid },
                         ]
@@ -414,11 +415,17 @@ export default function ArhivIzletiPage() {
                           {/* Payment breakdown — mirrors the pending IZLETI card */}
                           <div className="space-y-1 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] text-white/50">{e.isFanja ? 'Plačilo Fanji' : 'Dilipu (čoln + vodič)'}</span>
+                              <span className="text-[10px] text-white/50">{e.isFanja ? 'Plačilo Fanji' : (e.soloPayment > 0 ? 'Dilipu (čoln)' : 'Dilipu (čoln + vodič)')}</span>
                               <span className="text-[11px] font-semibold text-[#a8c6d2] whitespace-nowrap">
                                 {e.isFanja ? (e.fanjaPayment > 0 ? ar(e.fanjaPayment) : '—') : (e.dilipPayment > 0 ? ar(e.dilipPayment) : '—')}
                               </span>
                             </div>
+                            {e.soloPayment > 0 && (
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] text-white/50">Solo</span>
+                                <span className="text-[11px] font-semibold whitespace-nowrap text-[#c4b09a]">{ar(e.soloPayment)}</span>
+                              </div>
+                            )}
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-[10px] text-white/50">Vodiču za kosilo</span>
                               <span className="text-[11px] font-semibold text-[#e0a561] whitespace-nowrap">{e.lunchManual || e.lunchTotal > 0 ? ar(e.lunchTotal) : '—'}</span>
@@ -445,9 +452,16 @@ export default function ArhivIzletiPage() {
                               {e.dilipPayment > 0 && (
                                 <SupplierPayPanel
                                   refKey={e.dilipRefKey} supplier="dilip" amountAr={e.dilipPayment}
-                                  supplierLabel="Dilipu (čoln + vodič)" accent="#3f6b7d"
+                                  supplierLabel={e.soloPayment > 0 ? 'Dilipu (čoln)' : 'Dilipu (čoln + vodič)'} accent="#3f6b7d"
                                   label={`Izlet ${e.excursionName} (Dilip) — ${firstBungalow} / ${firstGuest}`.slice(0, 200)}
                                   paid={e.dilipPaid} onDone={() => mutate()} />
+                              )}
+                              {e.soloPayment > 0 && (
+                                <SupplierPayPanel
+                                  refKey={e.soloRefKey} supplier="solo" amountAr={e.soloPayment}
+                                  supplierLabel="Solo" accent="#7a6248"
+                                  label={`Izlet ${e.excursionName} (Solo) — ${firstBungalow} / ${firstGuest}`.slice(0, 200)}
+                                  paid={e.soloPaid} onDone={() => mutate()} />
                               )}
                               {(e.lunchTotal > 0 || e.lunchPaid) && (
                                 <SupplierPayPanel
@@ -463,7 +477,7 @@ export default function ArhivIzletiPage() {
                                   label={`Izlet ${e.excursionName} (vstopnina) — ${firstBungalow} / ${firstGuest}`.slice(0, 200)}
                                   paid={e.entrancePaid} onDone={() => mutate()} />
                               )}
-                              {e.dilipPayment <= 0 && e.lunchTotal <= 0 && e.entranceTotalAr <= 0 && !e.dilipPaid && !e.lunchPaid && !e.entrancePaid && (
+                              {e.dilipPayment <= 0 && e.soloPayment <= 0 && e.lunchTotal <= 0 && e.entranceTotalAr <= 0 && !e.dilipPaid && !e.soloPaid && !e.lunchPaid && !e.entrancePaid && (
                                 <p className="mt-2 text-[10px] text-white/40">Za ta izlet ni zabeleženih stroškov dobavitelja.</p>
                               )}
                             </div>

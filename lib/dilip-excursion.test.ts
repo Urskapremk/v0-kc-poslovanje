@@ -4,6 +4,7 @@ import {
   dilipFullBoatAr,
   dilipOwesFullBoatPrice,
   shownDilipSupplierAr,
+  soloPayAr,
   standardDilipSupplierAr,
 } from "./dilip-excursion"
 
@@ -24,6 +25,14 @@ describe("fishing pays Dilip the listed boat price", () => {
     )
     // The ordinary formula would keep 10% of the boat after the guide.
     assert.equal(standardDilipSupplierAr(500000, 100000), 460000)
+  })
+
+  it("gives Fishing its own Solo line and leaves other guides inside Dilip", () => {
+    assert.equal(soloPayAr("Fishing", 100000), 100000)
+    assert.equal(soloPayAr("Ribolov", 100000), 100000)
+    assert.equal(soloPayAr("Fishing", 0), 0)
+    assert.equal(soloPayAr("Excursion Island Nosy Komba", 30000), 0)
+    assert.equal(soloPayAr("Top of Nosy Komba", 50000), 0)
   })
 
   it("leaves other excursions on the ordinary formula", () => {
