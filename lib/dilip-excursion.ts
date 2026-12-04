@@ -1,8 +1,10 @@
 // Plačilo Dilipu za izlet.
 // Navadno: od cene čolna se odbije vodič, od ostanka Komba obdrži 10 %,
 // vodič pa se Dilipu prišteje nazaj: (čoln − vodič) × 0,90 + vodič.
-// Ena izjema: "Nosy Tanikely and trip around Nosy Komba" pri Dilipu.
-// Plačamo polno ceno čolna iz cenika. Vodiča ne odbijemo in 10 % ne obdržimo.
+// Dve izjemi pri Dilipovem čolnu. Pri obeh plačamo polno ceno čolna iz cenika.
+// Vodiča ne odbijemo in 10 % ne obdržimo:
+// - "Nosy Tanikely and trip around Nosy Komba"
+// - "Fishing" (ribolov): fiksno plačilo, npr. 500.000 Ar, brez 10 % odbitka.
 
 const norm = (value: string | null | undefined) =>
   (value || '').toLowerCase().replace(/\s+/g, ' ').trim()
@@ -11,6 +13,12 @@ const norm = (value: string | null | undefined) =>
 export function isNosyTanikelyAroundKomba(name: string | null | undefined): boolean {
   const n = norm(name)
   return n.includes('tanikely') && n.includes('trip around') && n.includes('nosy komba')
+}
+
+/** Ribolov. Angleško ime na računu je "Fishing"; "ribolov" ostane isto plačilo. */
+export function isFishingExcursion(name: string | null | undefined): boolean {
+  const n = norm(name)
+  return /\bfishing\b/.test(n) || /\bribolov\b/.test(n)
 }
 
 /** Čolni, ki jih pelje Dilip. Taxi in Safari Baline nista Dilip. */
@@ -27,7 +35,10 @@ export function dilipOwesFullBoatPrice(
   boatId?: string | null,
   boatName?: string | null,
 ): boolean {
-  return isNosyTanikelyAroundKomba(excursionName) && isDilipBoat(boatId, boatName)
+  return (
+    (isNosyTanikelyAroundKomba(excursionName) || isFishingExcursion(excursionName)) &&
+    isDilipBoat(boatId, boatName)
+  )
 }
 
 /** Polna cena čolna, brez odbitka vodiča in brez 10 %. */
