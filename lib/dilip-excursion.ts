@@ -25,8 +25,8 @@ export function isFishingExcursion(name: string | null | undefined): boolean {
 /** Angleško ime na računu. Slovenski opis je ločeno polje, ne ime. */
 export const AMPANGORINA_SUNSET_NAME = 'Ampangorina and Sunset Trip'
 export const AMPANGORINA_SUNSET_DESCRIPTION = 'Ampangorina in sončni zahod'
-/** Stolpec cenika. Ni Nero, Citadel, Rania ali Noah. */
-export const AMPANGORINA_SUNSET_COLUMN = 'Asgari'
+/** Stolpec cenika. Čoln je Nero. Asgari ostane prazen. */
+export const AMPANGORINA_SUNSET_COLUMN = 'Nero'
 export const AMPANGORINA_SUNSET_DILIP_AR = 150_000
 
 /** Samo ta enkratni izlet. Ne ujame "Ampangorina Maki park". */

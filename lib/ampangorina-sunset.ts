@@ -13,8 +13,8 @@ const SELL_ID = 'esp-ampangorina-sunset'
 
 let ready: Promise<void> | null = null
 
-// One row, one boat cell. Other excursions and the Nero, Citadel, Rania and
-// Noah cells stay untouched. Safe to call on every dashboard load.
+// This excursion only. Nero holds the 150.000 Ar. Asgari is cleared.
+// Other excursions and their boat cells are not written.
 export function ensureAmpangorinaSunset() {
   if (!ready) {
     ready = insertAmpangorinaSunset().catch((err) => {
@@ -49,26 +49,70 @@ async function insertAmpangorinaSunset() {
     const excursionId = firstId(excursion)
     if (!excursionId) return
 
-    const boat = await tx.execute(sql`
+    const nero = await tx.execute(sql`
       SELECT id
       FROM boats
       WHERE lower(btrim(name)) = lower(${AMPANGORINA_SUNSET_COLUMN})
         AND COALESCE(active, true) = true
-        AND lower(btrim(name)) NOT IN ('nero', 'citadel', 'rania', 'noah')
+      ORDER BY CASE WHEN id = 'boat-nero' THEN 0 ELSE 1 END, id
+      LIMIT 1
+    `)
+    const neroId = firstId(nero)
+    if (!neroId) return
+
+    const asgari = await tx.execute(sql`
+      SELECT id
+      FROM boats
+      WHERE lower(btrim(name)) = 'asgari'
+        AND COALESCE(active, true) = true
       ORDER BY CASE WHEN id = 'boat-asgari' THEN 0 ELSE 1 END, id
       LIMIT 1
     `)
-    const boatId = firstId(boat)
-    if (!boatId) return
+    const asgariId = firstId(asgari)
+
+    if (asgariId) {
+      await tx.execute(sql`
+        UPDATE excursion_pricing
+        SET "boatId" = ${neroId},
+            "priceAr" = ${AMPANGORINA_SUNSET_DILIP_AR},
+            "supplierPriceAr" = ${AMPANGORINA_SUNSET_DILIP_AR},
+            active = true
+        WHERE "excursionId" = ${excursionId}
+          AND "boatId" = ${asgariId}
+          AND NOT EXISTS (
+            SELECT 1 FROM excursion_pricing existing
+            WHERE existing."excursionId" = ${excursionId}
+              AND existing."boatId" = ${neroId}
+          )
+      `)
+      await tx.execute(sql`
+        UPDATE excursion_selling_pricing
+        SET "boatId" = ${neroId},
+            "pricePax1" = ${'45.00'},
+            "pricePax2" = ${'22.50'},
+            "pricePax3" = ${'0'},
+            "pricePax4" = ${'0'},
+            "pricePax5" = ${'0'},
+            "pricePax6" = ${'0'},
+            active = true
+        WHERE "excursionId" = ${excursionId}
+          AND "boatId" = ${asgariId}
+          AND NOT EXISTS (
+            SELECT 1 FROM excursion_selling_pricing existing
+            WHERE existing."excursionId" = ${excursionId}
+              AND existing."boatId" = ${neroId}
+          )
+      `)
+    }
 
     await tx.execute(sql`
       INSERT INTO excursion_pricing (
         id, "excursionId", "boatId", "priceAr", "supplierPriceAr", active, "createdAt"
       )
-      SELECT ${PRICE_ID}, ${excursionId}, ${boatId}, ${AMPANGORINA_SUNSET_DILIP_AR}, ${AMPANGORINA_SUNSET_DILIP_AR}, true, now()
+      SELECT ${PRICE_ID}, ${excursionId}, ${neroId}, ${AMPANGORINA_SUNSET_DILIP_AR}, ${AMPANGORINA_SUNSET_DILIP_AR}, true, now()
       WHERE NOT EXISTS (
         SELECT 1 FROM excursion_pricing ep
-        WHERE ep."excursionId" = ${excursionId} AND ep."boatId" = ${boatId}
+        WHERE ep."excursionId" = ${excursionId} AND ep."boatId" = ${neroId}
       )
       ON CONFLICT (id) DO NOTHING
     `)
@@ -79,15 +123,26 @@ async function insertAmpangorinaSunset() {
         "pricePax1", "pricePax2", "pricePax3", "pricePax4", "pricePax5", "pricePax6",
         active, "createdAt"
       )
-      SELECT ${SELL_ID}, ${excursionId}, ${boatId},
+      SELECT ${SELL_ID}, ${excursionId}, ${neroId},
         ${'45.00'}, ${'22.50'}, ${'0'}, ${'0'}, ${'0'}, ${'0'},
         true, now()
       WHERE NOT EXISTS (
         SELECT 1 FROM excursion_selling_pricing esp
-        WHERE esp."excursionId" = ${excursionId} AND esp."boatId" = ${boatId}
+        WHERE esp."excursionId" = ${excursionId} AND esp."boatId" = ${neroId}
       )
       ON CONFLICT (id) DO NOTHING
     `)
+
+    if (asgariId) {
+      await tx.execute(sql`
+        DELETE FROM excursion_pricing
+        WHERE "excursionId" = ${excursionId} AND "boatId" = ${asgariId}
+      `)
+      await tx.execute(sql`
+        DELETE FROM excursion_selling_pricing
+        WHERE "excursionId" = ${excursionId} AND "boatId" = ${asgariId}
+      `)
+    }
   })
 }
 

@@ -36,13 +36,13 @@ describe("fishing pays Dilip the listed boat price", () => {
   })
 
   it("pays Dilip the listed Ampangorina sunset transport and does not take 10%", () => {
-    assert.equal(dilipOwesFullBoatPrice("Ampangorina and Sunset Trip", "boat-asgari", "Asgari"), true)
+    assert.equal(dilipOwesFullBoatPrice("Ampangorina and Sunset Trip", "boat-nero", "Nero"), true)
     assert.equal(dilipFullBoatAr(150000), 150000)
     assert.equal(
       shownDilipSupplierAr({
         excursionName: "Ampangorina and Sunset Trip",
-        boatId: "boat-asgari",
-        boatName: "Asgari",
+        boatId: "boat-nero",
+        boatName: "Nero",
         boatPriceAr: 150000,
         storedSupplierPriceAr: 135000,
       }),
