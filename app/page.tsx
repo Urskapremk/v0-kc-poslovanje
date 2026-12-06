@@ -86,6 +86,7 @@ import VremeTab from "@/components/vreme-tab";
   import { VisitorCountries } from "@/components/visitor-countries";
 import { cashAriaryToEurAmount } from "@/lib/cash-payment";
 import { CashReceiptSend } from "@/components/cash-receipt-send";
+import { HeaderSnow } from "@/components/header-snow";
 
 const DEFAULT_RATE = 4800;
 // Stored id of the first glamp stays "Jungle Glamp Village" so existing reservations
@@ -10062,8 +10063,9 @@ function GuestCard() {
       </div>
 
       {/* Header */}
-      <header className="relative z-[60] border-b border-white/[0.06] bg-[rgba(15,46,58,0.6)] backdrop-blur-xl">
-        <div className="mx-auto max-w-7xl px-4 sm:px-8 py-4">
+  <header className="relative z-[60] border-b border-white/[0.06] bg-[rgba(15,46,58,0.6)] backdrop-blur-xl">
+  <HeaderSnow />
+  <div className="relative mx-auto max-w-7xl px-4 sm:px-8 py-4">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div className="flex flex-col items-center sm:items-start">
               <button
