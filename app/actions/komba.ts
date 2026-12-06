@@ -9,6 +9,7 @@ import { revalidatePath } from 'next/cache'
 import { unpaySupplier } from './supplier-payment'
 import { unpayFanja } from './fanja-payment'
 import { dilipFullBoatAr, dilipOwesFullBoatPrice, soloPayAr } from '@/lib/dilip-excursion'
+import { ensureAmpangorinaSunset } from '@/lib/ampangorina-sunset'
 import { excursionLineParts, excursionLineTotalAr, matchExcursionLineBooking, type ExcursionLinePartKey } from '@/lib/excursion-line-price'
 import { readOverrideAr, supplierAmountAr } from '@/lib/supplier-override'
 import { ensureSupplierOverrideColumns } from '@/lib/supplier-override-columns'
@@ -1035,6 +1036,7 @@ export async function setOrderItemTransferOrdered(id: string, which: 'dilip' | '
 // ============ DASHBOARD DATA ============
 
 export async function getDashboardData(includeReservationId?: string) {
+  await ensureAmpangorinaSunset()
   await ensureCashAmountColumn()
   await ensureLineNoteColumns()
   await ensureExcursionPriceColumns()

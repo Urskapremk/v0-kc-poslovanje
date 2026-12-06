@@ -44,6 +44,11 @@ const PRODUCT_CATEGORIES = [
 
 const ar = (v: number) => v.toLocaleString("fr-FR") + " Ar";
 const eur = (v: number) => v.toFixed(2) + " €";
+function guestEur(price: number): string {
+  const rounded = Math.round(price * 100) / 100;
+  const whole = Math.abs(rounded - Math.round(rounded)) < 0.001;
+  return `${whole ? String(Math.round(rounded)) : rounded.toFixed(2)} €`;
+}
 const arToEur = (arVal: number, rate: number) => arVal / rate;
 
 export default function AdminPage() {
@@ -1567,7 +1572,7 @@ const [newExcursion, setNewExcursion] = useState({ name: "", description: "", gu
                                   return (
                                     <td key={pax} className="px-4 py-4 text-center font-mono">
                                       {price > 0 ? (
-                                        <span className="text-[#ddb2a3]">{price.toFixed(0)} €</span>
+                                        <span className="text-[#ddb2a3]">{guestEur(price)}</span>
                                       ) : (
                                         <span className="text-white/20">-</span>
                                       )}

@@ -1,10 +1,11 @@
 // Plačilo Dilipu za izlet.
 // Navadno: od cene čolna se odbije vodič, od ostanka Komba obdrži 10 %,
 // vodič pa se Dilipu prišteje nazaj: (čoln − vodič) × 0,90 + vodič.
-// Dve izjemi pri Dilipovem čolnu. Pri obeh plačamo polno ceno čolna iz cenika.
+// Tri izjeme pri Dilipovem čolnu. Pri vseh plačamo polno ceno čolna iz cenika.
 // Vodiča ne odbijemo in 10 % ne obdržimo:
 // - "Nosy Tanikely and trip around Nosy Komba"
 // - "Fishing" (ribolov): fiksno plačilo, npr. 500.000 Ar, brez 10 % odbitka.
+// - "Ampangorina and Sunset Trip": enkratni prevoz, 150.000 Ar, brez 10 % in brez Sola.
 
 const norm = (value: string | null | undefined) =>
   (value || '').toLowerCase().replace(/\s+/g, ' ').trim()
@@ -19,6 +20,18 @@ export function isNosyTanikelyAroundKomba(name: string | null | undefined): bool
 export function isFishingExcursion(name: string | null | undefined): boolean {
   const n = norm(name)
   return /\bfishing\b/.test(n) || /\bribolov\b/.test(n)
+}
+
+/** Angleško ime na računu. Slovenski opis je ločeno polje, ne ime. */
+export const AMPANGORINA_SUNSET_NAME = 'Ampangorina and Sunset Trip'
+export const AMPANGORINA_SUNSET_DESCRIPTION = 'Ampangorina in sončni zahod'
+/** Stolpec cenika. Ni Nero, Citadel, Rania ali Noah. */
+export const AMPANGORINA_SUNSET_COLUMN = 'Asgari'
+export const AMPANGORINA_SUNSET_DILIP_AR = 150_000
+
+/** Samo ta enkratni izlet. Ne ujame "Ampangorina Maki park". */
+export function isAmpangorinaSunsetTrip(name: string | null | undefined): boolean {
+  return norm(name) === norm(AMPANGORINA_SUNSET_NAME)
 }
 
 /** Čolni, ki jih pelje Dilip. Taxi in Safari Baline nista Dilip. */
@@ -36,7 +49,9 @@ export function dilipOwesFullBoatPrice(
   boatName?: string | null,
 ): boolean {
   return (
-    (isNosyTanikelyAroundKomba(excursionName) || isFishingExcursion(excursionName)) &&
+    (isNosyTanikelyAroundKomba(excursionName) ||
+      isFishingExcursion(excursionName) ||
+      isAmpangorinaSunsetTrip(excursionName)) &&
     isDilipBoat(boatId, boatName)
   )
 }

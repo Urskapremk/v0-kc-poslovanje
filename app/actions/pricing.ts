@@ -6,6 +6,7 @@ import { eq, and } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { nanoid } from 'nanoid'
 import { dilipOwesFullBoatPrice, standardDilipSupplierAr } from '@/lib/dilip-excursion'
+import { ensureAmpangorinaSunset } from '@/lib/ampangorina-sunset'
 import { ensureTaxiPriceList, isTaxiRelationId } from '@/lib/taxi-price-list'
 
 // ============ BOATS ============
@@ -73,6 +74,7 @@ export async function updateSupplierPricing(boatId: string, routeId: string, pri
 
 // ============ EXCURSIONS ============
 export async function getExcursions() {
+  await ensureAmpangorinaSunset()
   return await db.query.excursions.findMany({
     where: eq(excursions.active, true),
     orderBy: (excursions, { asc }) => [asc(excursions.name)]
@@ -179,6 +181,7 @@ export async function clearExcursionDuplicateFlag(id: string) {
 
 // ============ EXCURSION PRICING ============
 export async function getExcursionPricing() {
+  await ensureAmpangorinaSunset()
   return await db.query.excursionPricing.findMany({
     where: eq(excursionPricing.active, true)
   })
@@ -282,6 +285,7 @@ export async function getGuestRoutes() {
 
 // ============ EXCURSION SELLING PRICING (Guest prices for excursions) ============
 export async function getExcursionSellingPricing() {
+  await ensureAmpangorinaSunset()
   return await db.query.excursionSellingPricing.findMany({
     where: eq(excursionSellingPricing.active, true)
   })
