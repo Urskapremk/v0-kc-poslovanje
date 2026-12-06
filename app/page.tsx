@@ -19,6 +19,7 @@ import { foreignStayCurrency, splitStayPayments } from "@/lib/foreign-stay";
   import StroskiReceiptCaptureModal, { STROSKI_CAPTURE_OPEN_KEY } from "@/components/stroski-receipt-capture-modal";
 import { toEnglishItemName } from "@/lib/item-name";
 import { combinedRouteLabel, transferLineName } from "@/lib/combined-route";
+import { portBoatPriceAr } from "@/lib/port-boat-price";
 import { hideCompletedDepartureFromList } from "@/lib/hidden-departure";
 import { guestBillLineAmount } from "@/lib/guest-bill-amount";
 import { excursionLineParts, excursionLineTotalAr, matchExcursionLineBooking, parseExcursionEur, type ExcursionLinePartKey } from "@/lib/excursion-line-price";
@@ -2462,13 +2463,17 @@ export default function KombaCabanaApp() {
     const exact = dbSupplierPricing.find((sp: { boatId: string; routeId: string; priceAr: number }) =>
       sp.boatId === boatId && sp.routeId === routeId
     );
-    if (exact) return Number(exact.priceAr) || 0;
+    if (exact) {
+      const amount = Number(exact.priceAr) || 0;
+      if (amount > 0) return amount;
+    }
     // 2) Fallback: some routes are duplicated under different ids but the SAME
     //    name (e.g. "Airport Fascene - Komba Cabana" exists as both route-airport
     //    and route-port). The selling price may live on one id and the supplier
     //    cost on its same-named sibling. Match by route name so the cost still
     //    resolves from the existing price list.
     const routeName = dbRoutesAll.find((r: { id: string; name?: string }) => r.id === routeId)?.name;
+    let resolved = 0;
     if (routeName) {
       const siblingIds = dbRoutesAll
         .filter((r: { id: string; name?: string }) => r.name === routeName)
@@ -2476,9 +2481,16 @@ export default function KombaCabanaApp() {
       const sibling = dbSupplierPricing.find((sp: { boatId: string; routeId: string; priceAr: number }) =>
         sp.boatId === boatId && siblingIds.includes(sp.routeId)
       );
-      if (sibling) return Number(sibling.priceAr) || 0;
+      if (sibling) resolved = Number(sibling.priceAr) || 0;
     }
-    return 0;
+    if (resolved > 0) return resolved;
+    // Airport route has no boat cell. Dilip is paid the stored Komba ↔ Big Port price.
+    return portBoatPriceAr(routeName, dbRoutesAll, (id) => {
+      const row = dbSupplierPricing.find((sp: { boatId: string; routeId: string; priceAr: number }) =>
+        sp.boatId === boatId && sp.routeId === id
+      );
+      return row ? Number(row.priceAr) || 0 : 0;
+    });
   };
   // Taxi relations from the taxi price list. A driver sees the relations priced
   // for them, plus a relation nobody has priced yet (just added). The stored

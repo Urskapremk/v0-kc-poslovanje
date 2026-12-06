@@ -17,6 +17,7 @@ import { cashAriaryToEurAmount } from '@/lib/cash-payment'
 import { ensureExcursionPriceColumns } from '@/lib/excursion-price-columns'
 import { replaceBungalowPeople, type BungalowPeopleMap, type BungalowPerson } from '@/lib/bungalow-people'
 import { combinedRouteLabel, transferLineName } from '@/lib/combined-route'
+import { portBoatPriceAr } from '@/lib/port-boat-price'
 import { ensureLineNoteColumns } from '@/lib/line-note-columns'
 import { prepareLineNote, transferMirrorDirection } from '@/lib/line-note'
 
@@ -2911,14 +2912,22 @@ export async function getArchivedTransfers() {
   const supplierCostAr = (boatId?: string | null, routeId?: string | null): number => {
     if (!boatId || !routeId) return 0
     const exact = allSupplierPricing.find(sp => sp.boatId === boatId && sp.routeId === routeId)
-    if (exact) return Number(exact.priceAr) || 0
+    if (exact) {
+      const amount = Number(exact.priceAr) || 0
+      if (amount > 0) return amount
+    }
     const routeName = allRoutes.find(r => r.id === routeId)?.name
+    let resolved = 0
     if (routeName) {
       const siblingIds = allRoutes.filter(r => r.name === routeName).map(r => r.id)
       const sibling = allSupplierPricing.find(sp => sp.boatId === boatId && siblingIds.includes(sp.routeId))
-      if (sibling) return Number(sibling.priceAr) || 0
+      if (sibling) resolved = Number(sibling.priceAr) || 0
     }
-    return 0
+    if (resolved > 0) return resolved
+    return portBoatPriceAr(routeName, allRoutes, (id) => {
+      const row = allSupplierPricing.find(sp => sp.boatId === boatId && sp.routeId === id)
+      return row ? Number(row.priceAr) || 0 : 0
+    })
   }
 
   const payByKey = new Map(allSupplierPayments.map(sp => [sp.refKey, sp]))
