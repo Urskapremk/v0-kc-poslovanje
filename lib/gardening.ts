@@ -40,13 +40,26 @@ function reserveForWeek(_weekIndex: number): Gardener {
   return 'KD'
 }
 
-// KD stopped working as a gardener from December 2026.
-function kdLeft(year: number, month: number): boolean {
+// KD was off the rota on 1–6 December 2026 and starts again on the 7th.
+// The other four keep the December pattern; he is added beside them.
+export const KD_BACK_ON = '2026-12-07'
+
+export function kdOnRota(date: string): boolean {
+  return date < '2026-12-01' || date >= KD_BACK_ON
+}
+
+// From December 2026 the other four keep the pattern used while KD was away.
+function fourPersonBase(year: number, month: number): boolean {
   return year > 2026 || (year === 2026 && month >= 12)
 }
 
 export function gardenersForMonth(year: number, month: number): Gardener[] {
-  return kdLeft(year, month) ? GARDENERS.filter((g) => g !== 'KD') : [...GARDENERS]
+  const start = `${year}-${String(month).padStart(2, '0')}-01`
+  const last = new Date(year, month, 0).getDate()
+  const end = `${year}-${String(month).padStart(2, '0')}-${String(last).padStart(2, '0')}`
+  // Listed when the month has any day he works. December 2026 does (from the 7th).
+  const anyDay = start < '2026-12-01' || end >= KD_BACK_ON
+  return anyDay ? [...GARDENERS] : GARDENERS.filter((g) => g !== 'KD')
 }
 
 export const HOURS_PER_POST = 6.5
@@ -76,16 +89,16 @@ export function generateGardenerSchedule(year: number, month: number): DaySchedu
   const result: DaySchedule[] = []
 
   const usesFixedPattern = year > 2026 || (year === 2026 && month >= 10)
-  const withoutKd = kdLeft(year, month)
+  const withoutKd = fourPersonBase(year, month)
 
   for (let day = 1; day <= lastDay; day++) {
     const dayIndex = day - 1
     const weekIndex = Math.floor(dayIndex / 7)
 
-    // From December 2026 KD no longer works: Maxim takes the garden AM post,
-    // Hijaldo stays on garden PM, Francelj and Velo swap beach AM/PM weekly.
-    // When a beach gardener is off, Maxim covers the beach (beach is always
-    // staffed); when a garden gardener is off, that garden post stays empty.
+    // From December 2026 the other four stay on this pattern: Maxim on garden
+    // AM, Hijaldo on garden PM, Francelj and Velo swap beach weekly. A beach
+    // day off is covered by Maxim; a garden day off leaves that garden post
+    // empty. KD is added from 7 December on garden morning and does not move them.
     if (withoutKd) {
       const assignments: Record<string, GardenPost> = {
         Hijaldo: 'GARDEN_PM',
@@ -102,6 +115,10 @@ export function generateGardenerSchedule(year: number, month: number): DaySchedu
         if (!isGarden(vacated)) assignments.Maxim = vacated
       }
       const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+      if (date >= KD_BACK_ON) {
+        // Same free day as the five-person rota (Hijaldo, Francelj, KD, …).
+        assignments.KD = dayIndex % 7 === 2 ? 'OFF' : 'GARDEN_AM'
+      }
       result.push({ date, assignments })
       continue
     }

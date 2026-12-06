@@ -12,11 +12,17 @@ import {
   hoursForPost,
   generateGardenerSchedule,
   computeGardenerStats,
+  kdOnRota,
   type GardenPost,
 } from '@/lib/gardening'
 import { getLeaveRequests } from '@/app/actions/leave'
 import { getAllStaffMembers } from '@/app/actions/statistics'
 import { employedOn, endDatesFor, keptInMonth } from '@/lib/employment'
+
+function gardenerPresent(name: string, date: string, endDate: string | undefined): boolean {
+  if (name === 'KD' && !kdOnRota(date)) return false
+  return employedOn(endDate, date)
+}
 import { defaultPrintFrom, printAfterDialog, printStartDay, printWithClass } from '@/lib/print-from'
 import { PrintFromDialog } from '@/components/print-from-dialog'
 import { leaveDaysForStaff, LEAVE_TYPES, scheduleLeaveLabel, scheduleLeaveShort, type LeaveType } from '@/lib/leave'
@@ -84,7 +90,7 @@ export default function VrtnarjiTab({
     const map: Record<string, HoursBreakdown> = {}
     for (const g of roster) {
       const entries = schedule.map((day, i) => {
-        const away = !employedOn(endByName[g], day.date)
+        const away = !gardenerPresent(g, day.date, endByName[g])
         const post = away ? null : ((day.assignments[g] || 'OFF') as GardenPost)
         const worked = !!post && post !== 'OFF' && post !== 'RESERVE'
         const info = leaveByStaff[g]?.[i + 1]
@@ -421,7 +427,7 @@ export default function VrtnarjiTab({
                   BEACH_AM: [], BEACH_PM: [], GARDEN_AM: [], GARDEN_PM: [], RESERVE: [], OFF: [],
                 }
                 for (const g of roster) {
-                  if (!employedOn(endByName[g], day.date)) continue
+                  if (!gardenerPresent(g, day.date, endByName[g])) continue
                   groups[(day.assignments[g] || 'OFF') as GardenPost].push(g)
                 }
                 const cell = (post: GardenPost) => {
@@ -518,7 +524,7 @@ export default function VrtnarjiTab({
                         </div>
                       </td>
                   {visibleGardeners.map((g) => {
-                    if (!employedOn(endByName[g], day.date)) {
+                    if (!gardenerPresent(g, day.date, endByName[g])) {
                       return <td key={g} className="py-1.5 px-2 text-white/25">—</td>
                     }
                     const post = (day.assignments[g] || 'OFF') as GardenPost
@@ -599,7 +605,7 @@ export default function VrtnarjiTab({
                     {!holiday && sunday && <small style={{ display: 'block', color: '#28708d' }}>Dimanche</small>}
                   </td>
                   {visibleGardeners.map((g) => {
-                    if (!employedOn(endByName[g], day.date)) return <td key={g} className="gc-cell" />
+                    if (!gardenerPresent(g, day.date, endByName[g])) return <td key={g} className="gc-cell" />
                     const post = (day.assignments[g] || 'OFF') as GardenPost
                     const leave = leaveByStaff[g]?.[dayNum]
                     if (leave) {
@@ -679,7 +685,7 @@ export default function VrtnarjiTab({
                   <td className="g-day">{DAY_NAMES_FR[weekday]}</td>
                   <td className="g-day">{dayNum} {MONTHS_FR[month - 1].slice(0, 4).toLowerCase()}.</td>
                   {visibleGardeners.map((g) => {
-                    if (!employedOn(endByName[g], day.date)) return <td key={g} />
+                    if (!gardenerPresent(g, day.date, endByName[g])) return <td key={g} />
                     const post = (day.assignments[g] || 'OFF') as GardenPost
                     return <td key={g}>{post === 'OFF' ? '—' : POST_LABELS_FR[post]}</td>
                   })}
