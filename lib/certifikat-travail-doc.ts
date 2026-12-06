@@ -88,7 +88,7 @@ function roundedChamferPath(x0: number, y0: number, x1: number, y1: number, ch: 
 }
 
 // Dvojni okrasni okvir s prirezanimi koti + kotni okrasni zavihki (volute) - kot na referenci.
-function chamferFrameSvg(): string {
+export function chamferFrameSvg(): string {
   const outer = roundedChamferPath(7, 7, 203, 290, 13, 1.6)
   const inner = roundedChamferPath(11, 11, 199, 286, 10.5, 1.4)
   const ornament = `
