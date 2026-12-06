@@ -14,7 +14,9 @@ import {
 import {
   CONTRACT_TYPES, CONTRACT_LANGUAGES, CONTRACT_STATUSES, JOB_TITLES, DEFAULT_CATEGORY, DEFAULT_INDEX,
   DEFAULT_WORK_HOURS, DEFAULT_WORK_LOCATION,
-  formatDateFr, formatDateSl, genderLabelFr, fullNameFromSnapshot, buildContractArticles,
+  DELO_WORK_HOURS, DELO_WORK_LOCATION, DELO_COMPANY_NAME, DELO_BLANK,
+  formatDateFr, formatDateSl, formatMga, genderLabelFr, fullNameFromSnapshot, buildContractArticles, buildDeloArticles,
+  isDeloContract, deloBlank, deloBirthLine,
   type Contract, type ContractType, type ContractLanguage, type ContractSnapshot,
   type CompanySettings,
 } from '@/lib/contracts'
@@ -30,6 +32,7 @@ export default function PogodbeTab() {
   const [showSettings, setShowSettings] = useState(false)
   const [editContract, setEditContract] = useState<Contract | null>(null)
   const [printContract, setPrintContract] = useState<Contract | null>(null)
+  const [previewContract, setPreviewContract] = useState<Contract | null>(null)
 
   const { data: allStaff } = useSWR('all-staff', () => getAllStaffMembers(), { refreshInterval: 0 })
   const { data: contracts, mutate: mutateContracts } = useSWR('contracts', () => getContracts(), { refreshInterval: 0 })
@@ -56,6 +59,7 @@ export default function PogodbeTab() {
   }, [list, search])
 
   const handlePrint = (c: Contract) => {
+    setPreviewContract(null)
     setPrintContract(c)
     setTimeout(() => {
       document.body.classList.add('printing-contract')
@@ -151,8 +155,9 @@ export default function PogodbeTab() {
                     </span>
                   </div>
                   <div className="mt-1 text-xs text-white/50">
-                    {c.contractNumber} · {CONTRACT_TYPES[c.contractType].fr}
+                    {c.contractNumber} · {CONTRACT_TYPES[c.contractType]?.fr ?? c.contractType}
                     {c.jobTitle ? ` · ${c.jobTitle}` : ''}
+                    {isDeloContract(c.contractType) && c.salary ? ` · ${formatMga(c.salary)} MGA` : ''}
                   </div>
                   <div className="mt-0.5 text-xs text-white/40">
                     {companyById[c.company]?.name ?? c.company}
@@ -167,6 +172,13 @@ export default function PogodbeTab() {
                   >
                     <Pencil className="h-3.5 w-3.5" />
                     Uredi
+                  </button>
+                  <button
+                    onClick={() => setPreviewContract(c)}
+                    className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/80 transition hover:bg-white/10"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    Poglej
                   </button>
                   <button
                     onClick={() => handlePrint(c)}
@@ -239,6 +251,34 @@ export default function PogodbeTab() {
         />
       )}
 
+      {previewContract && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4">
+          <div className="mx-auto my-4 w-full max-w-3xl">
+            <div className="mb-3 flex justify-end gap-2">
+              <button
+                onClick={() => handlePrint(previewContract)}
+                className="flex items-center gap-1.5 rounded-lg border border-[#7fa8b8]/30 bg-[#143a49] px-3 py-2 text-xs font-medium text-[#7fa8b8]"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Natisni
+              </button>
+              <button
+                onClick={() => setPreviewContract(null)}
+                className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#143a49] px-3 py-2 text-xs font-medium text-white/80"
+              >
+                <X className="h-3.5 w-3.5" />
+                Zapri
+              </button>
+            </div>
+            <ContractPrint
+              screen
+              contract={previewContract}
+              company={companyById[previewContract.company]}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Print pogodbe */}
       {printContract && (
         <ContractPrint
@@ -273,17 +313,47 @@ function NewContractModal({
   const [workLocation, setWorkLocation] = useState(DEFAULT_WORK_LOCATION)
   const [workHours, setWorkHours] = useState(DEFAULT_WORK_HOURS)
   const [notes, setNotes] = useState('')
+  const [personName, setPersonName] = useState('')
+  const [birthDate, setBirthDate] = useState('')
+  const [birthPlace, setBirthPlace] = useState('')
+  const [idNumber, setIdNumber] = useState('')
+  const [workerAddress, setWorkerAddress] = useState('')
   const [saving, setSaving] = useState(false)
 
   const selected = staff.find((s) => s.id === staffId)
-  const effectiveCompanyId = companyId || selected?.company || companies[0]?.id || ''
+  const isDelo = isDeloContract(contractType)
+  const effectiveCompanyId = companyId || (isDelo ? '' : selected?.company) || companies[0]?.id || ''
   const company = companies.find((c) => c.id === effectiveCompanyId) ?? companies[0]
 
-  // Ko izberes zaposlenega, privzeto nastavi njegovo podjetje (lahko se rocno spremeni)
+  // Ko izberes zaposlenega, privzeto nastavi njegovo podjetje (lahko se rocno spremeni).
+  // Pri pogodbi o delu ime pride na pogodbo, osebni podatki ostanejo prazni, podjetje je SARL.
   const handleSelectStaff = (id: string) => {
     setStaffId(id)
     const s = staff.find((x) => x.id === id)
-    if (s) setCompanyId(s.company)
+    if (!s) return
+    if (isDeloContract(contractType)) {
+      setPersonName(s.staffName)
+      const sarl = companies.find((c) => c.id === 'sarl')
+      if (sarl) setCompanyId('sarl')
+    } else {
+      setCompanyId(s.company)
+    }
+  }
+
+  const handleType = (next: ContractType) => {
+    setContractType(next)
+    if (!isDeloContract(next)) return
+    setLanguage('sl')
+    setWorkLocation(DELO_WORK_LOCATION)
+    setWorkHours(DELO_WORK_HOURS)
+    setCategory('')
+    setIndex('')
+    setTrialMonths(0)
+    setEndDate('')
+    setJobTitle('')
+    const sarl = companies.find((c) => c.id === 'sarl')
+    if (sarl) setCompanyId('sarl')
+    if (!personName.trim() && selected) setPersonName(selected.staffName)
   }
 
   // Ko izberes delovno mesto, samodejno predlagaj privzeto kategorijo in indeks (ostaneta urejljiva)
@@ -295,43 +365,59 @@ function NewContractModal({
   }
 
   const handleCreate = async () => {
-    if (!selected) { alert('Izberi zaposlenega.'); return }
+    const name = (isDelo ? personName.trim() : '') || selected?.staffName || ''
+    if (isDelo) {
+      if (!name) { alert('Vpiši ime delavca.'); return }
+    } else if (!selected) {
+      alert('Izberi zaposlenega.'); return
+    }
     setSaving(true)
     try {
-      const snapshot: ContractSnapshot = {
-        firstName: selected.firstName,
-        lastName: selected.lastName,
-        staffName: selected.staffName,
-        gender: selected.gender,
-        dateOfBirth: selected.dateOfBirth,
-        placeOfBirth: selected.placeOfBirth,
-        nationality: selected.nationality,
-        fatherName: selected.fatherName,
-        motherName: selected.motherName,
-        documentNumber: selected.documentNumber,
-        cnapsNumber: selected.cnapsNumber,
-        ominoNumber: selected.ominoNumber,
-        address: selected.address,
-        phone: selected.phone,
-        email: selected.email,
-      }
+      const snapshot: ContractSnapshot = isDelo
+        ? {
+            staffName: name,
+            dateOfBirth: birthDate || null,
+            placeOfBirth: birthPlace.trim(),
+            documentNumber: idNumber.trim(),
+            address: workerAddress.trim(),
+          }
+        : {
+            firstName: selected!.firstName,
+            lastName: selected!.lastName,
+            staffName: selected!.staffName,
+            gender: selected!.gender,
+            dateOfBirth: selected!.dateOfBirth,
+            placeOfBirth: selected!.placeOfBirth,
+            nationality: selected!.nationality,
+            fatherName: selected!.fatherName,
+            motherName: selected!.motherName,
+            documentNumber: selected!.documentNumber,
+            cnapsNumber: selected!.cnapsNumber,
+            ominoNumber: selected!.ominoNumber,
+            address: selected!.address,
+            phone: selected!.phone,
+            email: selected!.email,
+          }
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'delavec'
       await createContract({
-        staffId: selected.id,
-        staffName: selected.staffName,
+        staffId: selected?.id || `delo-${slug}`,
+        staffName: name,
         company: effectiveCompanyId,
         contractType,
-        jobTitle,
-        category,
-        index,
+        jobTitle: isDelo ? '' : jobTitle,
+        category: isDelo ? '' : category,
+        index: isDelo ? '' : index,
         startDate: startDate || null,
-        endDate: contractType === 'CDI' ? null : endDate || null,
-        trialMonths,
+        endDate: contractType === 'CDI' || isDelo ? null : endDate || null,
+        trialMonths: isDelo ? 0 : trialMonths,
         salary,
         workLocation,
         workHours,
         language,
         snapshot,
         notes,
+        status: isDelo ? 'active' : undefined,
+        signedAt: isDelo ? (startDate || null) : undefined,
       })
       onCreated()
     } catch (err) {
@@ -354,9 +440,9 @@ function NewContractModal({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label className={labelClass}>Zaposleni</label>
+            <label className={labelClass}>{isDelo ? 'Delavec na seznamu (ni obvezno)' : 'Zaposleni'}</label>
             <select className={`${inputClass} [color-scheme:dark]`} value={staffId} onChange={(e) => handleSelectStaff(e.target.value)}>
-              <option value="" className="bg-[#143a49]">— Izberi zaposlenega —</option>
+              <option value="" className="bg-[#143a49]">{isDelo ? '— Ni na seznamu, vpiši ime spodaj —' : '— Izberi zaposlenega —'}</option>
               {staff.map((s) => (
                 <option key={s.id} value={s.id} className="bg-[#143a49]">{s.staffName}</option>
               ))}
@@ -364,7 +450,7 @@ function NewContractModal({
           </div>
 
           <div className="sm:col-span-2">
-            <label className={labelClass}>Podjetje (delodajalec)</label>
+            <label className={labelClass}>{isDelo ? 'Podjetje' : 'Podjetje (delodajalec)'}</label>
             <select className={`${inputClass} [color-scheme:dark]`} value={effectiveCompanyId} onChange={(e) => setCompanyId(e.target.value)}>
               {companies.map((c) => (
                 <option key={c.id} value={c.id} className="bg-[#143a49]">{c.name}</option>
@@ -372,7 +458,7 @@ function NewContractModal({
             </select>
           </div>
 
-          {selected && (
+          {selected && !isDelo && (
             <div className="sm:col-span-2 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-xs text-white/50">
               <div className="flex items-center gap-2 text-white/70">
                 <Building2 className="h-4 w-4" />
@@ -389,11 +475,14 @@ function NewContractModal({
 
           <div>
             <label className={labelClass}>Vrsta pogodbe</label>
-            <select className={`${inputClass} [color-scheme:dark]`} value={contractType} onChange={(e) => setContractType(e.target.value as ContractType)}>
+            <select className={`${inputClass} [color-scheme:dark]`} value={contractType} onChange={(e) => handleType(e.target.value as ContractType)}>
               {(Object.keys(CONTRACT_TYPES) as ContractType[]).map((t) => (
                 <option key={t} value={t} className="bg-[#143a49]">{CONTRACT_TYPES[t].sl}</option>
               ))}
             </select>
+            {isDelo && (
+              <p className="mt-1 text-[11px] text-white/30">Za občasno delo. Delavec ni zaposlen. Sedež, NIF, STAT, RCS in zastopnik na pogodbi ostanejo prazne črte.</p>
+            )}
           </div>
           <div>
             <label className={labelClass}>Jezik pogodbe</label>
@@ -403,53 +492,83 @@ function NewContractModal({
               ))}
             </select>
           </div>
-          <div>
-            <label className={labelClass}>Delovno mesto</label>
-            <select
-              className={`${inputClass} [color-scheme:dark]`}
-              value={JOB_TITLES.some((j) => j.fr === jobTitle) ? jobTitle : (jobTitle ? '__custom__' : '')}
-              onChange={(e) => e.target.value === '__custom__' ? setJobTitle(' ') : handleSelectJob(e.target.value)}
-            >
-              <option value="" className="bg-[#143a49]">— Izberi delovno mesto —</option>
-              {JOB_TITLES.map((j) => (
-                <option key={j.fr} value={j.fr} className="bg-[#143a49]">{j.sl} ({j.fr})</option>
-              ))}
-              <option value="__custom__" className="bg-[#143a49]">Drugo (vpiši ročno) ...</option>
-            </select>
-            {jobTitle !== '' && !JOB_TITLES.some((j) => j.fr === jobTitle) && (
-              <input
-                className={`${inputClass} mt-2`}
-                value={jobTitle.trim()}
-                onChange={(e) => setJobTitle(e.target.value)}
-                placeholder="Naziv delovnega mesta (FR) — izpiše se na pogodbo"
-                autoFocus
-              />
-            )}
-          </div>
-          <div>
-            <label className={labelClass}>Kategorija</label>
-            <input className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="npr. OS1-2A" />
-            <p className="mt-1 text-[11px] text-white/30">Samodejno predlagano (OS1-2A). Spremeni, če računovodja določi drugače.</p>
-          </div>
-          <div>
-            <label className={labelClass}>Indeks</label>
-            <input className={inputClass} value={index} onChange={(e) => setIndex(e.target.value)} placeholder="npr. 1773" />
-            <p className="mt-1 text-[11px] text-white/30">Ročni vnos po podatkih računovodje.</p>
-          </div>
+          {isDelo && (
+            <>
+              <div className="sm:col-span-2">
+                <label className={labelClass}>Ime delavca</label>
+                <input className={inputClass} value={personName} onChange={(e) => setPersonName(e.target.value)} placeholder="Ime, ki se izpiše na pogodbo" />
+              </div>
+              <div>
+                <label className={labelClass}>Datum rojstva</label>
+                <input type="date" className={`${inputClass} [color-scheme:dark]`} value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+              </div>
+              <div>
+                <label className={labelClass}>Kraj rojstva</label>
+                <input className={inputClass} value={birthPlace} onChange={(e) => setBirthPlace(e.target.value)} placeholder="Prazno, dokler ni vpisano" />
+              </div>
+              <div>
+                <label className={labelClass}>Številka osebnega dokumenta</label>
+                <input className={inputClass} value={idNumber} onChange={(e) => setIdNumber(e.target.value)} placeholder="Prazno, dokler ni vpisano" />
+              </div>
+              <div>
+                <label className={labelClass}>Naslov</label>
+                <input className={inputClass} value={workerAddress} onChange={(e) => setWorkerAddress(e.target.value)} placeholder="Prazno, dokler ni vpisano" />
+              </div>
+            </>
+          )}
+          {!isDelo && (
+            <>
+              <div>
+                <label className={labelClass}>Delovno mesto</label>
+                <select
+                  className={`${inputClass} [color-scheme:dark]`}
+                  value={JOB_TITLES.some((j) => j.fr === jobTitle) ? jobTitle : (jobTitle ? '__custom__' : '')}
+                  onChange={(e) => e.target.value === '__custom__' ? setJobTitle(' ') : handleSelectJob(e.target.value)}
+                >
+                  <option value="" className="bg-[#143a49]">— Izberi delovno mesto —</option>
+                  {JOB_TITLES.map((j) => (
+                    <option key={j.fr} value={j.fr} className="bg-[#143a49]">{j.sl} ({j.fr})</option>
+                  ))}
+                  <option value="__custom__" className="bg-[#143a49]">Drugo (vpiši ročno) ...</option>
+                </select>
+                {jobTitle !== '' && !JOB_TITLES.some((j) => j.fr === jobTitle) && (
+                  <input
+                    className={`${inputClass} mt-2`}
+                    value={jobTitle.trim()}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    placeholder="Naziv delovnega mesta (FR) — izpiše se na pogodbo"
+                    autoFocus
+                  />
+                )}
+              </div>
+              <div>
+                <label className={labelClass}>Kategorija</label>
+                <input className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="npr. OS1-2A" />
+                <p className="mt-1 text-[11px] text-white/30">Samodejno predlagano (OS1-2A). Spremeni, če računovodja določi drugače.</p>
+              </div>
+              <div>
+                <label className={labelClass}>Indeks</label>
+                <input className={inputClass} value={index} onChange={(e) => setIndex(e.target.value)} placeholder="npr. 1773" />
+                <p className="mt-1 text-[11px] text-white/30">Ročni vnos po podatkih računovodje.</p>
+              </div>
+            </>
+          )}
           <div>
             <label className={labelClass}>Datum začetka</label>
             <input type="date" className={`${inputClass} [color-scheme:dark]`} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </div>
           <div>
-            <label className={labelClass}>Datum konca {contractType === 'CDI' ? '(ni za CDI)' : ''}</label>
-            <input type="date" disabled={contractType === 'CDI'} className={`${inputClass} [color-scheme:dark] disabled:opacity-40`} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            <label className={labelClass}>Datum konca {contractType === 'CDI' ? '(ni za CDI)' : isDelo ? '(do preklica)' : ''}</label>
+            <input type="date" disabled={contractType === 'CDI' || isDelo} className={`${inputClass} [color-scheme:dark] disabled:opacity-40`} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
           </div>
+          {!isDelo && (
+            <div>
+              <label className={labelClass}>Poskusna doba (mesecev)</label>
+              <input type="number" min={0} className={inputClass} value={trialMonths} onChange={(e) => setTrialMonths(Number(e.target.value) || 0)} />
+            </div>
+          )}
           <div>
-            <label className={labelClass}>Poskusna doba (mesecev)</label>
-            <input type="number" min={0} className={inputClass} value={trialMonths} onChange={(e) => setTrialMonths(Number(e.target.value) || 0)} />
-          </div>
-          <div>
-            <label className={labelClass}>Plača (Ar)</label>
+            <label className={labelClass}>{isDelo ? 'Mesečno plačilo (MGA)' : 'Plača (Ar)'}</label>
             <input type="number" min={0} className={inputClass} value={salary} onChange={(e) => setSalary(Number(e.target.value) || 0)} />
           </div>
           <div>
@@ -470,7 +589,7 @@ function NewContractModal({
           <button onClick={onClose} className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-white/70 transition hover:bg-white/10">
             Prekliči
           </button>
-          <button onClick={handleCreate} disabled={saving || !staffId} className="rounded-xl border border-[#8fae92]/30 bg-[#8fae92]/10 px-5 py-2.5 text-sm font-medium text-[#8fae92] transition hover:bg-[#8fae92]/20 disabled:opacity-40">
+          <button onClick={handleCreate} disabled={saving || (isDelo ? !personName.trim() : !staffId)} className="rounded-xl border border-[#8fae92]/30 bg-[#8fae92]/10 px-5 py-2.5 text-sm font-medium text-[#8fae92] transition hover:bg-[#8fae92]/20 disabled:opacity-40">
             {saving ? 'Shranjevanje...' : 'Ustvari pogodbo'}
           </button>
         </div>
@@ -571,12 +690,18 @@ function EditContractModal({
   const [workLocation, setWorkLocation] = useState(contract.workLocation)
   const [workHours, setWorkHours] = useState(contract.workHours)
   const [notes, setNotes] = useState(contract.notes)
+  const [personName, setPersonName] = useState(fullNameFromSnapshot(contract.snapshot, contract.staffName))
+  const [birthDate, setBirthDate] = useState((contract.snapshot?.dateOfBirth ?? '').slice(0, 10))
+  const [birthPlace, setBirthPlace] = useState(contract.snapshot?.placeOfBirth ?? '')
+  const [idNumber, setIdNumber] = useState(contract.snapshot?.documentNumber ?? '')
+  const [workerAddress, setWorkerAddress] = useState(contract.snapshot?.address ?? '')
   const [saving, setSaving] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [snap, setSnap] = useState(contract.snapshot)
 
   const company = companies.find((c) => c.id === contract.company)
-  const fullName = fullNameFromSnapshot(snap, contract.staffName)
+  const isDelo = isDeloContract(contractType)
+  const fullName = isDelo ? (personName.trim() || contract.staffName) : fullNameFromSnapshot(snap, contract.staffName)
 
   const handleRefreshSnapshot = async () => {
     setRefreshing(true)
@@ -600,19 +725,28 @@ function EditContractModal({
   const handleSave = async () => {
     setSaving(true)
     try {
+      const deloName = personName.trim()
+      const deloSnapshot: ContractSnapshot = {
+        staffName: deloName || contract.staffName,
+        dateOfBirth: birthDate || null,
+        placeOfBirth: birthPlace.trim(),
+        documentNumber: idNumber.trim(),
+        address: workerAddress.trim(),
+      }
       await updateContract(contract.id, {
         contractType,
-        jobTitle,
-        category,
-        index,
+        jobTitle: isDelo ? '' : jobTitle,
+        category: isDelo ? '' : category,
+        index: isDelo ? '' : index,
         startDate: startDate || null,
-        endDate: contractType === 'CDI' ? null : endDate || null,
-        trialMonths,
+        endDate: contractType === 'CDI' || isDelo ? null : endDate || null,
+        trialMonths: isDelo ? 0 : trialMonths,
         salary,
         workLocation,
         workHours,
         language,
         notes,
+        ...(isDelo ? { staffName: deloSnapshot.staffName, snapshot: deloSnapshot } : {}),
       })
       onSaved()
     } catch (err) {
@@ -642,23 +776,31 @@ function EditContractModal({
               <Building2 className="h-4 w-4" />
               {company?.name ?? contract.company}
             </div>
-            <button
-              onClick={handleRefreshSnapshot}
-              disabled={refreshing}
-              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-white/70 transition hover:bg-white/10 disabled:opacity-40"
-              title="Ponovno prenese aktualne osebne podatke iz kadrovske evidence (npr. ime očeta/matere)"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              {refreshing ? 'Osveževanje...' : 'Osveži podatke delavke'}
-            </button>
+            {!isDelo && (
+              <button
+                onClick={handleRefreshSnapshot}
+                disabled={refreshing}
+                className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-white/70 transition hover:bg-white/10 disabled:opacity-40"
+                title="Ponovno prenese aktualne osebne podatke iz kadrovske evidence (npr. ime očeta/matere)"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                {refreshing ? 'Osveževanje...' : 'Osveži podatke delavke'}
+              </button>
+            )}
           </div>
-          <div className="mt-2 grid grid-cols-1 gap-0.5 text-white/50 sm:grid-cols-2">
-            <div>Ime in priimek: <span className="text-white/70">{fullName}</span></div>
-            {snap?.documentNumber && <div>CIN: <span className="text-white/70">{snap.documentNumber}</span></div>}
-            <div>Oče: <span className="text-white/70">{snap?.fatherName || '— (ni vneseno)'}</span></div>
-            <div>Mati: <span className="text-white/70">{snap?.motherName || '— (ni vneseno)'}</span></div>
-          </div>
-          <div className="mt-2 text-white/30">Osebni podatki se zaklenejo ob sklenitvi. Če si jih dodala kasneje (npr. imena staršev), klikni &laquo;Osveži podatke delavke&raquo;, da se prenesejo v pogodbo.</div>
+          {isDelo ? (
+            <div className="mt-2 text-white/30">Ime in osebni podatki se vpišejo na tej pogodbi. Sedež, NIF, STAT, RCS in zastopnik ostanejo prazne črte.</div>
+          ) : (
+            <>
+              <div className="mt-2 grid grid-cols-1 gap-0.5 text-white/50 sm:grid-cols-2">
+                <div>Ime in priimek: <span className="text-white/70">{fullName}</span></div>
+                {snap?.documentNumber && <div>CIN: <span className="text-white/70">{snap.documentNumber}</span></div>}
+                <div>Oče: <span className="text-white/70">{snap?.fatherName || '— (ni vneseno)'}</span></div>
+                <div>Mati: <span className="text-white/70">{snap?.motherName || '— (ni vneseno)'}</span></div>
+              </div>
+              <div className="mt-2 text-white/30">Osebni podatki se zaklenejo ob sklenitvi. Če si jih dodala kasneje (npr. imena staršev), klikni &laquo;Osveži podatke delavke&raquo;, da se prenesejo v pogodbo.</div>
+            </>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -678,50 +820,80 @@ function EditContractModal({
               ))}
             </select>
           </div>
-          <div>
-            <label className={labelClass}>Delovno mesto</label>
-            <select
-              className={`${inputClass} [color-scheme:dark]`}
-              value={JOB_TITLES.some((j) => j.fr === jobTitle) ? jobTitle : (jobTitle ? '__custom__' : '')}
-              onChange={(e) => e.target.value === '__custom__' ? setJobTitle(' ') : handleSelectJob(e.target.value)}
-            >
-              <option value="" className="bg-[#143a49]">— Izberi delovno mesto —</option>
-              {JOB_TITLES.map((j) => (
-                <option key={j.fr} value={j.fr} className="bg-[#143a49]">{j.sl} ({j.fr})</option>
-              ))}
-              <option value="__custom__" className="bg-[#143a49]">Drugo (vpiši ročno) ...</option>
-            </select>
-            {jobTitle !== '' && !JOB_TITLES.some((j) => j.fr === jobTitle) && (
-              <input
-                className={`${inputClass} mt-2`}
-                value={jobTitle.trim()}
-                onChange={(e) => setJobTitle(e.target.value)}
-                placeholder="Naziv delovnega mesta (FR) — izpiše se na pogodbo"
-              />
-            )}
-          </div>
-          <div>
-            <label className={labelClass}>Kategorija</label>
-            <input className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="npr. OS1-2A" />
-          </div>
-          <div>
-            <label className={labelClass}>Indeks</label>
-            <input className={inputClass} value={index} onChange={(e) => setIndex(e.target.value)} placeholder="npr. 1773" />
-          </div>
+          {isDelo && (
+            <>
+              <div className="sm:col-span-2">
+                <label className={labelClass}>Ime delavca</label>
+                <input className={inputClass} value={personName} onChange={(e) => setPersonName(e.target.value)} />
+              </div>
+              <div>
+                <label className={labelClass}>Datum rojstva</label>
+                <input type="date" className={`${inputClass} [color-scheme:dark]`} value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+              </div>
+              <div>
+                <label className={labelClass}>Kraj rojstva</label>
+                <input className={inputClass} value={birthPlace} onChange={(e) => setBirthPlace(e.target.value)} />
+              </div>
+              <div>
+                <label className={labelClass}>Številka osebnega dokumenta</label>
+                <input className={inputClass} value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
+              </div>
+              <div>
+                <label className={labelClass}>Naslov</label>
+                <input className={inputClass} value={workerAddress} onChange={(e) => setWorkerAddress(e.target.value)} />
+              </div>
+            </>
+          )}
+          {!isDelo && (
+            <>
+              <div>
+                <label className={labelClass}>Delovno mesto</label>
+                <select
+                  className={`${inputClass} [color-scheme:dark]`}
+                  value={JOB_TITLES.some((j) => j.fr === jobTitle) ? jobTitle : (jobTitle ? '__custom__' : '')}
+                  onChange={(e) => e.target.value === '__custom__' ? setJobTitle(' ') : handleSelectJob(e.target.value)}
+                >
+                  <option value="" className="bg-[#143a49]">— Izberi delovno mesto —</option>
+                  {JOB_TITLES.map((j) => (
+                    <option key={j.fr} value={j.fr} className="bg-[#143a49]">{j.sl} ({j.fr})</option>
+                  ))}
+                  <option value="__custom__" className="bg-[#143a49]">Drugo (vpiši ročno) ...</option>
+                </select>
+                {jobTitle !== '' && !JOB_TITLES.some((j) => j.fr === jobTitle) && (
+                  <input
+                    className={`${inputClass} mt-2`}
+                    value={jobTitle.trim()}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    placeholder="Naziv delovnega mesta (FR) — izpiše se na pogodbo"
+                  />
+                )}
+              </div>
+              <div>
+                <label className={labelClass}>Kategorija</label>
+                <input className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="npr. OS1-2A" />
+              </div>
+              <div>
+                <label className={labelClass}>Indeks</label>
+                <input className={inputClass} value={index} onChange={(e) => setIndex(e.target.value)} placeholder="npr. 1773" />
+              </div>
+            </>
+          )}
           <div>
             <label className={labelClass}>Datum začetka</label>
-            <input type="date" className={`${inputClass} [color-scheme:dark]`} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <input type="date" className={`${inputClass} [color-scheme:dark]`} value={startDate.slice(0, 10)} onChange={(e) => setStartDate(e.target.value)} />
           </div>
           <div>
-            <label className={labelClass}>Datum konca {contractType === 'CDI' ? '(ni za CDI)' : ''}</label>
-            <input type="date" disabled={contractType === 'CDI'} className={`${inputClass} [color-scheme:dark] disabled:opacity-40`} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            <label className={labelClass}>Datum konca {contractType === 'CDI' ? '(ni za CDI)' : isDelo ? '(do preklica)' : ''}</label>
+            <input type="date" disabled={contractType === 'CDI' || isDelo} className={`${inputClass} [color-scheme:dark] disabled:opacity-40`} value={isDelo ? '' : endDate.slice(0, 10)} onChange={(e) => setEndDate(e.target.value)} />
           </div>
+          {!isDelo && (
+            <div>
+              <label className={labelClass}>Poskusna doba (mesecev)</label>
+              <input type="number" min={0} className={inputClass} value={trialMonths} onChange={(e) => setTrialMonths(Number(e.target.value) || 0)} />
+            </div>
+          )}
           <div>
-            <label className={labelClass}>Poskusna doba (mesecev)</label>
-            <input type="number" min={0} className={inputClass} value={trialMonths} onChange={(e) => setTrialMonths(Number(e.target.value) || 0)} />
-          </div>
-          <div>
-            <label className={labelClass}>Plača (Ar)</label>
+            <label className={labelClass}>{isDelo ? 'Mesečno plačilo (MGA)' : 'Plača (Ar)'}</label>
             <input type="number" min={0} className={inputClass} value={salary} onChange={(e) => setSalary(Number(e.target.value) || 0)} />
           </div>
           <div>
@@ -752,14 +924,17 @@ function EditContractModal({
 }
 
 // ---------- Tisk pogodbe ----------
-function ContractPrint({ contract, company }: { contract: Contract; company?: CompanySettings }) {
+function ContractPrint({ contract, company, screen }: { contract: Contract; company?: CompanySettings; screen?: boolean }) {
   const s = contract.snapshot
   const fullName = fullNameFromSnapshot(s, contract.staffName)
   const civilite = genderLabelFr(s?.gender)
-  const articles = buildContractArticles(contract, company)
+  const delo = isDeloContract(contract.contractType)
+  const articles = delo ? buildDeloArticles(contract) : buildContractArticles(contract, company)
+  const workerName = deloBlank(fullName)
+  const signedOn = formatDateSl(contract.startDate)
 
   return (
-    <div className="contract-print">
+    <div className={screen ? 'contract-print screen' : 'contract-print'}>
       <style>{`
         @media print {
           body.printing-contract * { visibility: hidden; }
@@ -768,6 +943,7 @@ function ContractPrint({ contract, company }: { contract: Contract; company?: Co
           @page { size: A4 portrait; margin: 18mm 16mm; }
         }
         .contract-print { display: none; }
+        .contract-print.screen { display: block; background: #fff; color: #000; padding: 28px 32px 48px; font-family: Georgia, 'Times New Roman', serif; font-size: 13px; line-height: 1.55; }
         body.printing-contract .contract-print { display: block; color: #000; font-family: Georgia, 'Times New Roman', serif; font-size: 12px; line-height: 1.5; }
         .contract-print .c-header { text-align: center; margin-bottom: 14px; }
         .contract-print .c-logo { display: block; margin: 0 auto 6px; height: 56px; width: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -793,6 +969,45 @@ function ContractPrint({ contract, company }: { contract: Contract; company?: Co
         .contract-print .c-sign .line { border-top: 1px solid #000; margin-top: 40px; padding-top: 4px; font-size: 11px; }
       `}</style>
 
+      {delo ? (
+        <>
+          <div className="c-header">
+            <img className="c-logo" src="/images/komba-logo-color.png" alt="Komba Cabana" />
+            <div className="c-company">{DELO_COMPANY_NAME}</div>
+          </div>
+          <div className="c-title">Pogodba o delu</div>
+          <div className="c-num">N° {contract.contractNumber}</div>
+          <div className="c-parties">
+            <p className="c-section-title">Pogodbeni stranki</p>
+            <p style={{ marginTop: 8, fontWeight: 700 }}>Naročnik</p>
+            <p>{DELO_COMPANY_NAME}</p>
+            <p>Sedež: {DELO_BLANK}</p>
+            <p>NIF: {DELO_BLANK}</p>
+            <p>STAT: {DELO_BLANK}</p>
+            <p>RCS: {DELO_BLANK}</p>
+            <p>Zastopnik: {DELO_BLANK}</p>
+            <p style={{ marginTop: 8, fontWeight: 700 }}>Delavec</p>
+            <p>Ime in priimek: {workerName}</p>
+            <p>Datum in kraj rojstva: {deloBirthLine(s)}</p>
+            <p>Številka osebnega dokumenta: {deloBlank(s?.documentNumber)}</p>
+            <p>Naslov: {deloBlank(s?.address)}</p>
+          </div>
+          <div className="c-articles">
+            {articles.map((a) => (
+              <div className="c-article" key={a.num}>
+                <p className="c-article-title">Člen {a.num}. {a.title}</p>
+                <p className="c-article-body">{a.body}</p>
+              </div>
+            ))}
+          </div>
+          <p className="c-closing">Kraj in datum: Nosy Komba{signedOn ? `, ${signedOn}` : ''}.</p>
+          <div className="c-signatures">
+            <div className="c-sign"><div className="line">{DELO_COMPANY_NAME}<br />Ime, podpis in žig</div></div>
+            <div className="c-sign"><div className="line">Delavec {workerName === DELO_BLANK ? '' : workerName}<br />Ime in podpis</div></div>
+          </div>
+        </>
+      ) : (
+      <>
       <div className="c-header">
         <img className="c-logo" src="/images/komba-logo-color.png" alt="Komba Cabana" />
         <div className="c-company">{company?.name ?? contract.company}</div>
@@ -863,6 +1078,8 @@ function ContractPrint({ contract, company }: { contract: Contract; company?: Co
         <div className="c-sign"><div className="line">Le Travailleur</div></div>
         <div className="c-sign"><div className="line">L&apos;Employeur</div></div>
       </div>
+      </>
+      )}
     </div>
   )
 }

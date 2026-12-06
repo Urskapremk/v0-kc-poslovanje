@@ -119,6 +119,8 @@ export async function createContract(data: {
   language: Contract['language']
   snapshot: ContractSnapshot | null
   notes: string
+  status?: Contract['status']
+  signedAt?: string | null
 }): Promise<Contract> {
   const id = `contract-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   const year = new Date().getFullYear()
@@ -130,12 +132,12 @@ export async function createContract(data: {
     INSERT INTO contracts (
       id, "contractNumber", "staffId", "staffName", company, "contractType",
       "jobTitle", category, "index", "startDate", "endDate", "trialMonths", salary,
-      "workLocation", "workHours", language, status, snapshot, notes
+      "workLocation", "workHours", language, status, snapshot, notes, "signedAt"
     ) VALUES (
       ${id}, ${contractNumber}, ${data.staffId}, ${data.staffName}, ${data.company}, ${data.contractType},
       ${data.jobTitle || null}, ${data.category || null}, ${data.index || null}, ${data.startDate || null}, ${data.endDate || null},
       ${data.trialMonths}, ${data.salary}, ${data.workLocation || null}, ${data.workHours || null},
-      ${data.language}, 'draft', ${snapshotJson}::jsonb, ${data.notes || null}
+      ${data.language}, ${data.status ?? 'draft'}, ${snapshotJson}::jsonb, ${data.notes || null}, ${data.signedAt || null}
     )
   `)
   revalidatePath('/statistika')
@@ -157,16 +159,25 @@ export async function updateContract(id: string, data: Partial<{
   language: Contract['language']
   status: Contract['status']
   notes: string
+  staffName: string
+  snapshot: ContractSnapshot | null
 }>) {
   const fields: string[] = [
     'contractType', 'jobTitle', 'category', 'index', 'startDate', 'endDate',
     'trialMonths', 'salary', 'workLocation', 'workHours', 'language', 'status', 'notes',
+    'staffName',
   ]
   for (const field of fields) {
     const value = (data as Record<string, unknown>)[field]
     if (value === undefined) continue
     await db.execute(
       sql`UPDATE contracts SET ${sql.identifier(field)} = ${(value as string | number | null) ?? null}, "updatedAt" = now() WHERE id = ${id}`,
+    )
+  }
+  if (data.snapshot !== undefined) {
+    const snapshotJson = data.snapshot ? JSON.stringify(data.snapshot) : null
+    await db.execute(
+      sql`UPDATE contracts SET snapshot = ${snapshotJson}::jsonb, "updatedAt" = now() WHERE id = ${id}`,
     )
   }
   revalidatePath('/statistika')

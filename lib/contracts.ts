@@ -1,7 +1,7 @@
 // SHARED konstante/tipi za modul Pogodbe o zaposlitvi.
 // NE sme imeti 'use server' (izvazamo tudi konstante in tipe).
 
-export type ContractType = 'CDI' | 'CDD' | 'essai'
+export type ContractType = 'CDI' | 'CDD' | 'essai' | 'delo'
 export type ContractLanguage = 'fr' | 'sl' | 'bilingual'
 export type ContractStatus = 'draft' | 'active' | 'expired' | 'terminated' | 'archived'
 
@@ -9,6 +9,7 @@ export const CONTRACT_TYPES: Record<ContractType, { sl: string; fr: string }> = 
   CDI: { sl: 'Pogodba za nedoločen čas', fr: 'Contrat à Durée Indéterminée (CDI)' },
   CDD: { sl: 'Pogodba za določen čas', fr: 'Contrat à Durée Déterminée (CDD)' },
   essai: { sl: 'Poskusno delo', fr: "Contrat à l'essai" },
+  delo: { sl: 'Pogodba o delu', fr: 'Pogodba o delu' },
 }
 
 export const CONTRACT_LANGUAGES: Record<ContractLanguage, string> = {
@@ -28,6 +29,15 @@ export const CONTRACT_STATUSES: Record<ContractStatus, { label: string; color: s
 // Privzeti delovni pogoji (urejljivo na pogodbi)
 export const DEFAULT_WORK_HOURS = '40 heures par semaine'
 export const DEFAULT_WORK_LOCATION = 'Nosy Komba, Madagascar'
+
+// Pogodba o delu: občasno delo, ki ni zaposlitev. Ime in osebni podatki se vpišejo
+// na pogodbo; sedež, NIF, STAT, RCS in zastopnik ostanejo prazne črte.
+export const DELO_COMPANY_NAME = 'KOMBA CABANA SARL'
+export const DELO_WORK_HOURS = '8 ur na dan, 40 ur na teden'
+export const DELO_WORK_LOCATION = 'Komba Cabana, Nosy Komba, Madagascar'
+export const DELO_BLANK = '______________________________'
+export const DELO_ORDER_GIVER = 'Borut Retelj'
+export const DELO_ORDER_GIVER_GEN = 'Boruta Retelja'
 
 // Nasa delovna mesta (FR naziv se izpise na pogodbo, SL opis za izbiro v UI).
 // defaultCategory + defaultIndex = zacasna uradna nastavitev (OS1-2A / 1773) do potrditve racunovodje.
@@ -168,11 +178,150 @@ function numberToFrenchWords(n: number): string {
 
 export type ContractArticle = { num: string; title: string; body: string }
 
+export function isDeloContract(contractType: string | null | undefined): boolean {
+  return contractType === 'delo'
+}
+
+// 700000 → 700.000
+export function formatMga(n: number): string {
+  const rounded = Math.round(Number.isFinite(n) ? n : 0)
+  const sign = rounded < 0 ? '-' : ''
+  return sign + String(Math.abs(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+}
+
+const SL_ONES = ['', 'ena', 'dva', 'tri', 'štiri', 'pet', 'šest', 'sedem', 'osem', 'devet']
+const SL_TEENS = ['deset', 'enajst', 'dvanajst', 'trinajst', 'štirinajst', 'petnajst', 'šestnajst', 'sedemnajst', 'osemnajst', 'devetnajst']
+const SL_TENS = ['', '', 'dvajset', 'trideset', 'štirideset', 'petdeset', 'šestdeset', 'sedemdeset', 'osemdeset', 'devetdeset']
+const SL_HUNDREDS = ['', 'sto', 'dvesto', 'tristo', 'štiristo', 'petsto', 'šeststo', 'sedemsto', 'osemsto', 'devetsto']
+
+function slUnder100(n: number): string {
+  if (n < 10) return SL_ONES[n]
+  if (n < 20) return SL_TEENS[n - 10]
+  const tens = Math.floor(n / 10)
+  const ones = n % 10
+  if (ones === 0) return SL_TENS[tens]
+  const one = ones === 1 ? 'en' : SL_ONES[ones]
+  return `${one}in${SL_TENS[tens]}`
+}
+
+function slUnder1000(n: number): string {
+  const hundreds = Math.floor(n / 100)
+  const rest = n % 100
+  return [SL_HUNDREDS[hundreds], rest ? slUnder100(rest) : ''].filter(Boolean).join(' ')
+}
+
+// Celotno število v slovenščini (npr. 700000 → sedemsto tisoč).
+export function numberToSlovenian(n: number): string {
+  const v = Math.abs(Math.round(n))
+  if (v === 0) return 'nič'
+  const millions = Math.floor(v / 1_000_000)
+  const thousands = Math.floor((v % 1_000_000) / 1000)
+  const rest = v % 1000
+  const parts: string[] = []
+  if (millions === 1) parts.push('milijon')
+  else if (millions === 2) parts.push('dva milijona')
+  else if (millions === 3 || millions === 4) parts.push(`${slUnder1000(millions)} milijone`)
+  else if (millions > 4) parts.push(`${slUnder1000(millions)} milijonov`)
+  if (thousands === 1) parts.push('tisoč')
+  else if (thousands > 1) parts.push(`${slUnder1000(thousands)} tisoč`)
+  if (rest) parts.push(slUnder1000(rest))
+  return parts.join(' ')
+}
+
+export function mgaWords(n: number): string {
+  const words = numberToSlovenian(n)
+  const v = Math.abs(Math.round(n))
+  const lastTwo = v % 100
+  const last = v % 10
+  if (lastTwo !== 11 && last === 1) return `${words} malgaški ariary`
+  if (lastTwo !== 12 && last === 2) return `${words} malgaška ariarija`
+  if (lastTwo < 10 && (last === 3 || last === 4)) return `${words} malgaški ariariji`
+  return `${words} malgaških ariarijev`
+}
+
+export function deloBlank(value: string | null | undefined): string {
+  const text = (value ?? '').trim()
+  return text || DELO_BLANK
+}
+
+export function deloBirthLine(snapshot: ContractSnapshot | null | undefined): string {
+  const date = formatDateSl(snapshot?.dateOfBirth)
+  const place = (snapshot?.placeOfBirth ?? '').trim()
+  return deloBlank([date, place].filter(Boolean).join(', '))
+}
+
+// Členi pogodbe o delu. Datum, kraj, ure in znesek pridejo s pogodbe,
+// da je ista vrsta uporabna za naslednje občasne delavce.
+export function buildDeloArticles(contract: Contract): ContractArticle[] {
+  const start = formatDateSl(contract.startDate) || DELO_BLANK
+  const place = (contract.workLocation || '').trim() || DELO_WORK_LOCATION
+  const hours = (contract.workHours || '').trim() || DELO_WORK_HOURS
+  const amount = formatMga(contract.salary || 0)
+  const words = mgaWords(contract.salary || 0)
+  return [
+    {
+      num: '1',
+      title: 'Predmet pogodbe',
+      body:
+        `Delo se opravlja po posameznih nalogih ${DELO_ORDER_GIVER_GEN}, ki za ${DELO_COMPANY_NAME} določa vrsto, obseg, prednost in način dela. Vrsta dela se določi po potrebi. Delavec delo opravi skrbno in pravočasno.`,
+    },
+    {
+      num: '2',
+      title: 'Trajanje',
+      body: `Pogodba začne veljati ${start} in traja do preklica. Delo se začne ${start}.`,
+    },
+    {
+      num: '3',
+      title: 'Kraj dela',
+      body: `Kraj opravljanja dela je ${place}.`,
+    },
+    {
+      num: '4',
+      title: 'Delovni čas',
+      body: `Delovni čas je ${hours}. Razpored dela določa ${DELO_ORDER_GIVER}.`,
+    },
+    {
+      num: '5',
+      title: 'Plačilo',
+      body: `Plačilo znaša ${amount} MGA (${words}) enkrat mesečno.`,
+    },
+    {
+      num: '6',
+      title: 'Prehrana',
+      body: 'Delavec si hrano plača sam. Nadomestila za prehrano ni, razen če to zahteva zakon.',
+    },
+    {
+      num: '7',
+      title: 'Obveznosti delavca',
+      body:
+        `Delavec je dolžan upoštevati navodila ${DELO_ORDER_GIVER_GEN}, delati skrbno, spoštovati delovni čas, skrbeti za opremo, higieno in varnost, spoštovati goste in osebje, javiti odsotnost in varovati zaupne podatke.`,
+    },
+    {
+      num: '8',
+      title: 'Obveznosti naročnika',
+      body: 'Podjetje zagotavlja varne pogoje dela in plačuje mesečni znesek.',
+    },
+    {
+      num: '9',
+      title: 'Prenehanje pogodbe',
+      body:
+        'Vsaka pogodbena stranka lahko pogodbo pisno odpove v skladu z zakonodajo Madagaskarja. Pogodba lahko preneha tudi s pisnim sporazumom. Ob prenehanju se poravna, kar je dolžno.',
+    },
+    {
+      num: '10',
+      title: 'Končne določbe',
+      body:
+        'Spremembe te pogodbe se sklenejo v pisni obliki. Vrzeli zapolnjuje zakonodaja Madagaskarja. Pogodba je sestavljena v dveh izvodih.',
+    },
+  ]
+}
+
 // Generira clene 1-17 po referencni pogodbi, s podatki iz pogodbe.
 export function buildContractArticles(
   contract: Contract,
   company: CompanySettings | undefined,
 ): ContractArticle[] {
+  if (isDeloContract(contract.contractType)) return buildDeloArticles(contract)
   const isCDD = contract.contractType === 'CDD'
   const job = contract.jobTitle || '—'
   const cat = contract.category || ''

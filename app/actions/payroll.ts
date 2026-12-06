@@ -382,6 +382,7 @@ export async function getStaffPayrollInfo(staffId: string) {
   const contract = await db.execute(
     sql`SELECT category, "index", "jobTitle" FROM contracts
         WHERE "staffId" = ${staffId}
+          AND "contractType" IS DISTINCT FROM 'delo'
         ORDER BY (status = 'active') DESC, "startDate" DESC
         LIMIT 1`
   )
