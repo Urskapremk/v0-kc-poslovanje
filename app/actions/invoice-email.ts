@@ -9,6 +9,7 @@ import { logSentEmail } from './sent-emails'
 import { bungalowDisplayName } from '@/lib/bungalow'
 import { guestInvoiceLineNote } from '@/lib/line-note'
 import { foreignStayCurrency, splitStayPayments } from '@/lib/foreign-stay'
+import { brandAssetAbsolutePath } from '@/lib/brand-logo-file'
 
 // ============ INVOICE EMAIL (Resend) ============
 // Sends a branded HTML invoice email (Komba Cabana check-in style) to the guest.
@@ -459,7 +460,8 @@ async function buildInvoicePdfBase64(d: InvoiceData): Promise<string | null> {
     // Logo (centered)
     try {
       // Use the small, downscaled logo so the PDF stays lightweight (~20 KB).
-      const logoPath = path.join(process.cwd(), 'public', 'images', 'komba-logo-gold-pdf.png')
+      const logoPath = brandAssetAbsolutePath('/images/komba-logo-gold-pdf.png')
+        ?? path.join(process.cwd(), 'brand-assets', 'komba-logo-gold-pdf.png')
       const buf = await readFile(logoPath)
       const dataUrl = `data:image/png;base64,${buf.toString('base64')}`
       const logoW = 42

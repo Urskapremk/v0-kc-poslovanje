@@ -9981,9 +9981,11 @@ function GuestCard() {
       <div className="min-h-screen bg-[#0a2029] flex items-center justify-center p-4">
         <div className="bg-[#0b2731] rounded-3xl p-8 w-full max-w-sm border border-white/10">
           <div className="text-center mb-6">
-            <div className="w-16 h-16 bg-[#c59b5b]/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Home className="w-8 h-8 text-[#c59b5b]" />
-            </div>
+            <img
+              src="/images/komba-logo-gold.png"
+              alt="Komba Cabana"
+              className="mx-auto mb-4 h-20 w-auto max-w-full object-contain"
+            />
             <h1 className="text-xl font-bold text-white">Komba Cabana</h1>
             <p className="text-white/40 text-sm mt-1">Vnesite PIN za dostop</p>
           </div>
@@ -10033,6 +10035,11 @@ function GuestCard() {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#071c24]">
         <div className="text-center">
+          <img
+            src="/images/komba-logo-gold.png"
+            alt="Komba Cabana"
+            className="mx-auto mb-6 h-20 w-auto max-w-[280px] object-contain"
+          />
           <RefreshCw className="mx-auto h-8 w-8 animate-spin text-[#c59b5b]" />
           <p className="mt-4 text-white/50">Nalagam podatke...</p>
         </div>

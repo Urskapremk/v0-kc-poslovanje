@@ -3,6 +3,7 @@
 // so the lettering matches. It is not redrawn with a script font.
 // EUR comes from the same Ariary-per-EUR rate as the payment panel.
 
+import { isChristmasLogoSeason } from './brand-logo'
 import { cashAriaryToEurAmount } from './cash-payment'
 
 export type CashReceiptLang = 'sl' | 'en' | 'fr'
@@ -183,6 +184,12 @@ function logoWindow(fromY: number, toY: number): { marginTop: number; height: nu
 }
 
 function logoImg(url: string, fromY: number, toY: number): string {
+  // The Christmas file fills the whole 1536×1024 canvas. The usual gold
+  // crop would slice the wreath and the wordmark off.
+  if (isChristmasLogoSeason()) {
+    fromY = 0
+    toY = 1024
+  }
   const frame = logoWindow(fromY, toY)
   const safe = escapeHtml(url)
   return `<div style="width:${LOGO_WIDTH}px;height:${frame.height}px;overflow:hidden;margin:0 auto;">
@@ -280,7 +287,7 @@ export function buildCashReceiptHtml(input: CashReceiptInput): string {
               <div style="margin:26px 12px 0 12px;font-family:${FONT_BODY};font-size:16px;font-weight:500;line-height:1.45;color:#e7eef0;">${escapeHtml(t.confirm)}</div>
               <div style="margin:26px 0 0 0;">
                 ${logoImg(input.logoUrl, 150, 532)}
-                <div style="margin:6px 0 0 0;font-family:${FONT_BODY};font-size:11px;font-weight:600;letter-spacing:4px;text-transform:uppercase;color:#8fa3a8;">Pure nature.</div>
+                ${isChristmasLogoSeason() ? '' : `<div style="margin:6px 0 0 0;font-family:${FONT_BODY};font-size:11px;font-weight:600;letter-spacing:4px;text-transform:uppercase;color:#8fa3a8;">Pure nature.</div>`}
               </div>
               </div>
             </td></tr>
