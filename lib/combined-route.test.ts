@@ -48,6 +48,16 @@ describe('combinedRouteLabel', () => {
     assert.equal(combinedRouteLabel('', TAXI, 'arrival'), null)
     assert.equal(combinedRouteLabel(BOAT, BOAT, 'arrival'), null)
   })
+
+  it('keeps a boat route that already names the airport', () => {
+    const stored = 'Komba Cabana - Airport Fascene'
+    assert.equal(combinedRouteLabel(stored, TAXI, 'departure'), null)
+    assert.equal(combinedRouteLabel(stored, TAXI, 'arrival'), null)
+    assert.equal(
+      transferLineName('departure', stored, TAXI, 'Citadel', 2),
+      'Transfer DEPARTURE: Komba Cabana - Airport Fascene (Citadel) - 2 pax',
+    )
+  })
 })
 
 describe('transfer invoice line', () => {

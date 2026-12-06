@@ -106,6 +106,10 @@ export function combinedRouteLabel(
   const carStops = routeStops(carRoute || '')
   if (boatStops.length === 0 || carStops.length === 0) return null
   if (!carStops.some((stop) => !boatStops.includes(stop))) return null
+  // The boat route already names the airport and not the port. That stored
+  // name is the destination ("Komba Cabana - Airport Fascene"). Stitching the
+  // port taxi onto it replaced the airport with the port.
+  if (boatStops.includes(AIRPORT) && !boatStops.includes(PORT)) return null
 
   const port = [...carStops, ...boatStops].find((stop) => stop === PORT)
   const lodge = [...boatStops, ...carStops].find((stop) => stop === LODGE)
