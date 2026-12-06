@@ -127,6 +127,13 @@ export function buildSoldeToutCompteHtml(m: SoldeMeta): string {
   const row = (k: string, v: string) =>
     v ? `<tr><th>${esc(k)}</th><td>${v}</td></tr>` : ''
 
+  const paidMatch = m.lastPaidNote?.match(/^(.*?)\s*:\s*(.+)$/)
+  const lastPaidRow = m.lastPaidNote
+    ? paidMatch
+      ? row(paidMatch[1], esc(paidMatch[2]))
+      : `<tr><td colspan="2" class="full">${esc(m.lastPaidNote)}</td></tr>`
+    : ''
+
   const leaveRows = m.leaves.length
     ? m.leaves
         .map(
@@ -191,6 +198,10 @@ export function buildSoldeToutCompteHtml(m: SoldeMeta): string {
   .summary span { display:block; font-size:10.5px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); }
   .summary strong { font-size:17px; font-weight:700; }
   .note { margin-top:6px; color:var(--muted); font-style:italic; }
+  .lines { margin:0; }
+  .kv td.full { padding:3px 0; font-weight:600; }
+  .kv.sum { margin-top:10px; }
+  .letter-meta { justify-content:flex-end; }
 
   .letter-meta { display:flex; justify-content:space-between; gap:12px; margin-top:6px; }
   .letter-meta .to { text-align:right; }
@@ -219,11 +230,7 @@ export function buildSoldeToutCompteHtml(m: SoldeMeta): string {
       ${header('Fin de contrat')}
       <div class="content">
         <h3>Employeur</h3>
-        <table class="kv">
-          ${row('Société', `${esc(m.companyName)}`)}
-          ${row('Adresse', esc(m.companyAddress))}
-          ${row('Représentée par', `Monsieur ${esc(m.representative)}, Gérant`)}
-        </table>
+        <p class="lines"><strong>${esc(m.companyName)}</strong><br/>${esc(m.companyAddress)}<br/>Représentée par Monsieur ${esc(m.representative)}, Gérant</p>
 
         <h3>Salarié</h3>
         <table class="kv">
@@ -234,10 +241,10 @@ export function buildSoldeToutCompteHtml(m: SoldeMeta): string {
           ${row("Date d'embauche", esc(m.hireLabel))}
           ${row('Date de fin de contrat', esc(m.endLabel))}
           ${row('Salaire mensuel', esc(formatAr(m.monthlySalary)))}
-          ${row('Motif', esc(m.rupture))}
+          ${m.rupture ? `<tr><td colspan="2" class="full">${esc(m.rupture)}</td></tr>` : ''}
           ${m.preavisDays > 0 ? row('Préavis non effectué et indemnisé', `${esc(formatDays(m.preavisDays))} jours`) : ''}
+          ${lastPaidRow}
         </table>
-        ${m.lastPaidNote ? `<p class="note">${esc(m.lastPaidNote)}</p>` : ''}
 
         <h3>Décompte des congés payés</h3>
         <table class="grid">
@@ -247,11 +254,11 @@ export function buildSoldeToutCompteHtml(m: SoldeMeta): string {
             <tr class="total"><td>Total des congés pris</td><td class="num">${esc(formatDays(taken))}</td></tr>
           </tbody>
         </table>
-        <div class="summary">
-          <div><span>Congés acquis</span><strong>${esc(formatDays(m.congesAcquis))} j</strong></div>
-          <div><span>Congés pris</span><strong>${esc(formatDays(taken))} j</strong></div>
-          <div><span>Solde</span><strong>${esc(formatDays(solde))} j</strong></div>
-        </div>
+        <table class="kv sum">
+          <tr><th>Congés acquis</th><td>${esc(formatDays(m.congesAcquis))} jours</td></tr>
+          <tr><th>Congés pris</th><td>${esc(formatDays(taken))} jours</td></tr>
+          <tr><th>Solde des congés</th><td>${esc(formatDays(solde))} jours</td></tr>
+        </table>
       </div>
     </div>
   </div>
@@ -262,7 +269,6 @@ export function buildSoldeToutCompteHtml(m: SoldeMeta): string {
       ${header('Solde de tout compte')}
       <div class="content">
         <div class="letter-meta">
-          <div>${esc(m.companyName)}<br/>${esc(m.companyAddress)}</div>
           <div class="to">${esc(m.placeLabel)}, le ${esc(m.dateLabel)}<br/><br/>À ${civ} ${esc(m.employeeName)}</div>
         </div>
         <p class="object">Objet&nbsp;: Solde de tout compte</p>
