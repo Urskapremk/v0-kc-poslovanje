@@ -2,7 +2,8 @@
 
 import React, { useMemo, useState } from 'react'
 import useSWR from 'swr'
-import { Award, Printer, RotateCcw, GraduationCap, FileCheck2 } from 'lucide-react'
+import { Award, Printer, RotateCcw, GraduationCap, FileCheck2, Receipt } from 'lucide-react'
+import SoldeToutCompteForm from '@/components/solde-tout-compte-form'
 import { getAllStaffMembers } from '@/app/actions/statistics'
 import { getMgCompany } from '@/lib/payroll-mg'
 import { buildCertificateHtml } from '@/lib/certifikat-doc'
@@ -142,7 +143,7 @@ export default function CertifikatTab() {
   const [printing, setPrinting] = useState(false)
 
   // Način dokumenta: 'praksa' = Certifikat o praksi (EN), 'zaposlitev' = Certificat de travail (FR).
-  const [mode, setMode] = useState<'praksa' | 'zaposlitev'>('praksa')
+  const [mode, setMode] = useState<'praksa' | 'zaposlitev' | 'solde'>('praksa')
 
   // Polja za potrdilo o zaposlitvi (Certificat de travail).
   const [tCompany, setTCompany] = useState<'sarl' | 'tourism'>('sarl')
@@ -307,8 +308,36 @@ export default function CertifikatTab() {
           <FileCheck2 className="h-4 w-4" />
           Potrdilo o zaposlitvi
         </button>
+        <button
+          onClick={() => setMode('solde')}
+          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors ${
+            mode === 'solde'
+              ? 'bg-[#c59b5b]/20 text-[#c59b5b] border border-[#c59b5b]/30'
+              : 'bg-white/5 text-white/60 hover:bg-white/10'
+          }`}
+        >
+          <Receipt className="h-4 w-4" />
+          Končni obračun (Solde de tout compte)
+        </button>
       </div>
 
+      {mode === 'solde' && (
+        <>
+          <div className="flex items-center gap-2">
+            <Award className="h-5 w-5 text-[#c59b5b]" />
+            <div>
+              <h2 className="text-lg font-semibold text-white">Solde de tout compte</h2>
+              <p className="text-xs text-white/40">
+                Končni obračun ob prenehanju zaposlitve: odpovedni rok, plača zadnjega meseca in neizrabljen dopust (v francoščini)
+              </p>
+            </div>
+          </div>
+          <SoldeToutCompteForm staff={activeStaff} />
+        </>
+      )}
+
+      {mode !== 'solde' && (
+      <>
       {/* Glava */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -633,6 +662,8 @@ export default function CertifikatTab() {
             : 'Monsieur RETELJ Borut · Le Gérant · SARL Komba Cabana'}
         </span>
       </p>
+      </>
+      )}
     </div>
   )
 }
