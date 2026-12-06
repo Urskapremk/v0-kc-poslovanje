@@ -332,6 +332,39 @@ export default function CertifikatTab() {
               </p>
             </div>
           </div>
+          <div className="flex flex-col gap-3 rounded-2xl border border-[#c59b5b]/30 bg-[#c59b5b]/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-white">Velo — pripravljen dokument</p>
+              <p className="text-xs text-white/50">Točno po tvojem besedilu, brez izračunavanja. Klikni in natisni.</p>
+            </div>
+            <div className="flex gap-2">
+              <a
+                href="/dokumenti/solde-tout-compte-velo.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-xl border border-white/15 px-4 py-2 text-sm text-white/80 transition-colors hover:bg-white/5"
+              >
+                Odpri
+              </a>
+              <button
+                onClick={() => {
+                  const iframe = document.createElement('iframe')
+                  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'
+                  iframe.src = '/dokumenti/solde-tout-compte-velo.html'
+                  iframe.onload = () => {
+                    iframe.contentWindow?.focus()
+                    iframe.contentWindow?.print()
+                    setTimeout(() => iframe.remove(), 1000)
+                  }
+                  document.body.appendChild(iframe)
+                }}
+                className="flex items-center gap-2 rounded-xl border border-[#c59b5b]/30 bg-[#c59b5b]/20 px-4 py-2 text-sm font-medium text-[#c59b5b] transition-colors hover:bg-[#c59b5b]/30"
+              >
+                <Printer className="h-4 w-4" />
+                Natisni Velo
+              </button>
+            </div>
+          </div>
           <SoldeToutCompteForm staff={activeStaff} />
         </>
       )}

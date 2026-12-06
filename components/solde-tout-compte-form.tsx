@@ -173,12 +173,9 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
 
   const total = lines.reduce((s, l) => s + l.amount, 0)
 
-  async function handlePrint() {
-    setPrinting(true)
-    try {
-      const logoDataUrl = await loadLogoDataUrl()
-      const companyName = company === 'tourism' ? 'SARL KOMBA CABANA TOURISM' : 'SARL KOMBA CABANA'
-      const html = buildSoldeToutCompteHtml({
+  function buildHtml(logoDataUrl: string | undefined) {
+    const companyName = company === 'tourism' ? 'SARL KOMBA CABANA TOURISM' : 'SARL KOMBA CABANA'
+    return buildSoldeToutCompteHtml({
         companyName,
         companyAddress: 'Andrekareka – Nosy Be',
         representative: 'Borut RETELJ',
@@ -206,7 +203,15 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
         locationLine: 'NOSY KOMBA · MADAGASCAR',
         logoDataUrl,
       })
-      printHtmlDoc(html)
+  }
+
+  const previewHtml = buildHtml('/images/komba-logo-color.png')
+
+  async function handlePrint() {
+    setPrinting(true)
+    try {
+      const logoDataUrl = await loadLogoDataUrl()
+      printHtmlDoc(buildHtml(logoDataUrl))
     } finally {
       setPrinting(false)
     }
@@ -391,6 +396,18 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
             <span className={labelCls}>Datum dokumenta</span>
             <input type="date" className={`${inputCls} [color-scheme:dark]`} value={docISO} onChange={(e) => setDocISO(e.target.value)} />
           </label>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+        <h3 className="mb-1 text-sm font-semibold text-white">Predogled dokumenta</h3>
+        <p className="mb-3 text-xs text-white/40">Dokument se izračuna sproti iz zgornjih podatkov.</p>
+        <div className="overflow-x-auto rounded-xl bg-[#e9e4da] p-4">
+          <iframe
+            title="Predogled končnega obračuna"
+            srcDoc={previewHtml}
+            className="mx-auto block h-[1180px] w-[820px] max-w-none rounded-md border-0 bg-card shadow-lg"
+          />
         </div>
       </div>
     </div>
