@@ -362,13 +362,19 @@ function StatistikaContent() {
                 <span className="text-sm">Nazaj</span>
               </Link>
               {activeTab === 'kadri' ? (
-                <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  data-testid="osvezi-kadrovski-oddelek"
+                  aria-label="Osveži stran"
+                  className="flex items-center gap-2 text-left rounded-xl hover:bg-white/5 px-1 py-1 -mx-1"
+                >
                   <UserCog className="h-5 w-5 shrink-0 text-[#8fae92]" />
                   <div>
                     <h1 className="text-xl font-bold text-[#c59b5b]">Kadrovski oddelek</h1>
                     <p className="text-white/40 text-sm hidden sm:block">Osebje, obračun plač, razporedi in registri</p>
                   </div>
-                </div>
+                </button>
               ) : (
                 <button
                   type="button"

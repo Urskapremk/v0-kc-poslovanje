@@ -82,10 +82,16 @@ export default function ArhivPage() {
               <Link href="/" className="p-2 rounded-lg bg-white/5 text-white/60 hover:bg-white/10 hover:text-white">
                 <ArrowLeft className="h-5 w-5" />
               </Link>
-              <div>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                data-testid="osvezi-arhiv"
+                aria-label="Osveži stran"
+                className="text-left rounded-xl hover:bg-white/5 px-1 py-1 -mx-1"
+              >
                 <h1 className="text-xl font-bold text-[#c59b5b]">Arhiv</h1>
                 <p className="text-white/40 text-sm">Pretekle rezervacije</p>
-              </div>
+              </button>
             </div>
             {data?.pagination && (
               <p className="text-white/40 text-sm">

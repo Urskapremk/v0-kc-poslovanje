@@ -550,10 +550,16 @@ export default function ReceptionPage() {
               <Link href="/" className="p-2 rounded-xl hover:bg-white/[0.05] text-white/50 hover:text-white transition-colors">
                 <ArrowLeft className="h-5 w-5" />
               </Link>
-              <div>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                data-testid="osvezi-recepcija"
+                aria-label="Osveži stran"
+                className="text-left rounded-xl hover:bg-white/5 px-1 py-1 -mx-1"
+              >
                 <h1 className="text-xl font-light text-white">Recepcija</h1>
                 <p className="text-xs text-white/40">Narocanje storitev med bivanjem</p>
-              </div>
+              </button>
             </div>
             
             {selectedGuest && (

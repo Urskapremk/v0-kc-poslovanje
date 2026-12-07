@@ -209,10 +209,16 @@ export default function PretekleRezervacijePage() {
           <Link href="/" className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 transition-colors hover:bg-white/10" aria-label="Nazaj">
             <ArrowLeft className="h-4 w-4" />
           </Link>
-          <div>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            data-testid="osvezi-vnos-pretekle"
+            aria-label="Osveži stran"
+            className="text-left rounded-xl hover:bg-white/5 px-1 py-1 -mx-1"
+          >
             <h1 className="font-serif text-2xl text-[#c59b5b]">Vnos pretekle rezervacije</h1>
             <p className="text-sm text-white/50">Za že opravljene in plačane rezervacije — gredo naravnost v arhiv.</p>
-          </div>
+          </button>
         </div>
 
         <div className="space-y-5">

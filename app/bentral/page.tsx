@@ -152,7 +152,13 @@ export default function BentralPage() {
               <ArrowLeft className="h-4 w-4" />
               Nazaj
             </Link>
-            <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              data-testid="osvezi-bentral"
+              aria-label="Osveži stran"
+              className="flex items-center gap-3 text-left rounded-xl hover:bg-white/5 px-1 py-1 -mx-1"
+            >
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7fa8b8]/20">
                 <Database className="h-5 w-5 text-[#7fa8b8]" />
               </div>
@@ -160,7 +166,7 @@ export default function BentralPage() {
                 <h1 className="text-xl font-bold text-white">Bentral</h1>
                 <p className="text-xs text-white/50">Channel Manager</p>
               </div>
-            </div>
+            </button>
           </div>
         </div>
 

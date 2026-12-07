@@ -55,10 +55,16 @@ export function NabavaArchive({ site, title }: { site: 'hv' | 'komba'; title: st
               <Link href="/" className="rounded-lg bg-white/5 p-2 text-white/60 hover:bg-white/10 hover:text-white">
                 <ArrowLeft className="h-5 w-5" />
               </Link>
-              <div>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                data-testid="osvezi-arhiv-nakupov"
+                aria-label="Osveži stran"
+                className="text-left rounded-xl hover:bg-white/5 px-1 py-1 -mx-1"
+              >
                 <h1 className="text-xl font-bold text-[#c9a86a]">{title}</h1>
                 <p className="text-sm text-white/40">Nakupi po dnevih · klikni za popravek</p>
-              </div>
+              </button>
             </div>
             {data && <p className="text-sm text-white/40">{filtered.length} nabav</p>}
           </div>
