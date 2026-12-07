@@ -357,10 +357,37 @@ function StatistikaContent() {
         <div className="max-w-6xl mx-auto px-4 py-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-center gap-4">
-              <Link href="/" className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-white/60 hover:text-white">
-                <ArrowLeft className="h-4 w-4" />
-                <span className="text-sm">Nazaj</span>
-              </Link>
+              {/* On a Kadrovski oddelek screen other than Seznam osebja, Nazaj stays
+                  in the department. The second arrow is the way out to the app home. */}
+              {activeTab === 'kadri' && kadriView !== 'seznam' ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setKadriView('seznam')}
+                    data-testid="nazaj-seznam"
+                    aria-label="Nazaj na seznam osebja"
+                    className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-white/60 hover:text-white"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span className="text-sm">Nazaj</span>
+                  </button>
+                  <Link
+                    href="/"
+                    data-testid="nazaj-prva-stran"
+                    aria-label="Na prvo stran"
+                    title="Na prvo stran"
+                    className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-white/60 hover:text-white"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span className="text-sm">Prva stran</span>
+                  </Link>
+                </div>
+              ) : (
+                <Link href="/" className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors text-white/60 hover:text-white">
+                  <ArrowLeft className="h-4 w-4" />
+                  <span className="text-sm">Nazaj</span>
+                </Link>
+              )}
               {activeTab === 'kadri' ? (
                 <button
                   type="button"
