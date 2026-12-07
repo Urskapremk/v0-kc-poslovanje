@@ -296,7 +296,7 @@ export function buildDeloArticles(contract: Contract): ContractArticle[] {
     {
       num: '6',
       title: 'Prehrana',
-      body: 'Delavec si hrano plača sam. Nadomestila za prehrano ni, razen če to zahteva zakon.',
+      body: 'Delavec si hrano plača sam. Nadomestilo je všteto v plačilo.',
     },
     {
       num: '7',

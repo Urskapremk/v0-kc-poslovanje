@@ -66,7 +66,7 @@ describe('pogodba o delu', () => {
       articles[4].body,
       'Plačilo znaša 700.000 MGA (sedemsto tisoč malgaških ariarijev) enkrat mesečno.',
     )
-    assert.match(articles[5].body, /hrano plača sam/)
+    assert.equal(articles[5].body, 'Delavec si hrano plača sam. Nadomestilo je všteto v plačilo.')
     assert.match(articles[6].body, /zaupne podatke/)
     assert.match(articles[7].body, /varne pogoje/)
     assert.match(articles[8].body, /zakonodajo Madagaskarja/)
