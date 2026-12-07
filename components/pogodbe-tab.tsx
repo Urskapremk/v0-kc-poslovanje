@@ -16,7 +16,7 @@ import {
   DEFAULT_WORK_HOURS, DEFAULT_WORK_LOCATION,
   DELO_WORK_HOURS, DELO_WORK_LOCATION, DELO_COMPANY_NAME, DELO_BLANK,
   formatDateFr, formatDateSl, formatMga, genderLabelFr, fullNameFromSnapshot, buildContractArticles, buildDeloArticles,
-  isDeloContract, deloBlank, deloBirthLine, deloRepresentative,
+  isDeloContract, deloBlank, deloBirthLine, deloRepresentative, deloShownLanguage, formatDateFrLong,
   type Contract, type ContractType, type ContractLanguage, type ContractSnapshot,
   type CompanySettings,
 } from '@/lib/contracts'
@@ -929,10 +929,16 @@ function ContractPrint({ contract, company, screen }: { contract: Contract; comp
   const fullName = fullNameFromSnapshot(s, contract.staffName)
   const civilite = genderLabelFr(s?.gender)
   const delo = isDeloContract(contract.contractType)
-  const articles = delo ? buildDeloArticles(contract) : buildContractArticles(contract, company)
+  const show = deloShownLanguage(contract.language)
+  const slArticles = delo ? buildDeloArticles(contract, 'sl') : []
+  const frArticles = delo ? buildDeloArticles(contract, 'fr') : []
+  const articles = delo ? (show === 'fr' ? frArticles : slArticles) : buildContractArticles(contract, company)
   const workerName = deloBlank(fullName)
   const signedOn = formatDateSl(contract.startDate)
+  const signedOnFr = formatDateFrLong(contract.startDate)
   const companyName = (company?.name ?? '').trim() || DELO_COMPANY_NAME
+  const both = show === 'bilingual'
+  const line = (sl: string, fr: string) => (show === 'fr' ? fr : both ? `${sl} / ${fr}` : sl)
 
   return (
     <div className={screen ? 'contract-print screen' : 'contract-print'}>
@@ -976,35 +982,40 @@ function ContractPrint({ contract, company, screen }: { contract: Contract; comp
             <img className="c-logo" src="/images/komba-logo-color.png" alt="Komba Cabana" />
             <div className="c-company">{companyName}</div>
           </div>
-          <div className="c-title">Pogodba o delu</div>
+          <div className="c-title">{line('Pogodba o delu', 'Contrat de prestation')}</div>
           <div className="c-num">N° {contract.contractNumber}</div>
           <div className="c-parties">
-            <p className="c-section-title">Pogodbeni stranki</p>
-            <p style={{ marginTop: 8, fontWeight: 700 }}>Naročnik</p>
+            <p className="c-section-title">{line('Pogodbeni stranki', 'Les parties')}</p>
+            <p style={{ marginTop: 8, fontWeight: 700 }}>{line('Naročnik', "Donneur d'ordre")}</p>
             <p>{companyName}</p>
-            <p>Sedež: {deloBlank(company?.address)}</p>
+            <p>{line('Sedež', 'Siège')}: {deloBlank(company?.address)}</p>
             <p>NIF: {deloBlank(company?.nifNumber)}</p>
             <p>STAT: {deloBlank(company?.statNumber)}</p>
             <p>RCS: {deloBlank(company?.rcsNumber)}</p>
-            <p>Zastopnik: {deloRepresentative(company)}</p>
-            <p style={{ marginTop: 8, fontWeight: 700 }}>Delavec</p>
-            <p>Ime in priimek: {workerName}</p>
-            <p>Datum in kraj rojstva: {deloBirthLine(s)}</p>
-            <p>Številka osebnega dokumenta: {deloBlank(s?.documentNumber)}</p>
-            <p>Naslov: {deloBlank(s?.address)}</p>
+            <p>{line('Zastopnik', 'Représentant')}: {deloRepresentative(company)}</p>
+            <p style={{ marginTop: 8, fontWeight: 700 }}>{line('Delavec', 'Travailleur')}</p>
+            <p>{line('Ime in priimek', 'Nom et prénom')}: {workerName}</p>
+            <p>{line('Datum in kraj rojstva', 'Date et lieu de naissance')}: {show === 'fr' ? deloBirthLine(s, 'fr') : deloBirthLine(s)}{both && s?.dateOfBirth ? ` / ${deloBirthLine(s, 'fr')}` : ''}</p>
+            <p>{line('Številka osebnega dokumenta', "Numéro de la pièce d'identité")}: {deloBlank(s?.documentNumber)}</p>
+            <p>{line('Naslov', 'Adresse')}: {deloBlank(s?.address)}</p>
           </div>
           <div className="c-articles">
-            {articles.map((a) => (
+            {(show === 'fr' ? frArticles : slArticles).map((a, i) => (
               <div className="c-article" key={a.num}>
-                <p className="c-article-title">Člen {a.num}. {a.title}</p>
-                <p className="c-article-body">{a.body}</p>
+                <p className="c-article-title">{show === 'fr' ? `Article ${frArticles[i].num}. ${frArticles[i].title}` : `Člen ${a.num}. ${a.title}`}{both ? ` / Article ${frArticles[i].num}. ${frArticles[i].title}` : ''}</p>
+                {show !== 'fr' && <p className="c-article-body">{a.body}</p>}
+                {show !== 'sl' && <p className="c-article-body">{frArticles[i].body}</p>}
               </div>
             ))}
           </div>
-          <p className="c-closing">Kraj in datum: Nosy Komba{signedOn ? `, ${signedOn}` : ''}.</p>
+          <p className="c-closing">
+            {show !== 'fr' && <>Kraj in datum: Nosy Komba{signedOn ? `, ${signedOn}` : ''}.</>}
+            {both && <br />}
+            {show !== 'sl' && <>Lieu et date : Nosy Komba{signedOnFr ? `, ${signedOnFr}` : ''}.</>}
+          </p>
           <div className="c-signatures">
-            <div className="c-sign"><div className="line">{companyName}<br />Ime, podpis in žig</div></div>
-            <div className="c-sign"><div className="line">Delavec {workerName === DELO_BLANK ? '' : workerName}<br />Ime in podpis</div></div>
+            <div className="c-sign"><div className="line">{companyName}<br />{line('Ime, podpis in žig', 'Nom, signature et cachet')}</div></div>
+            <div className="c-sign"><div className="line">{line('Delavec', 'Travailleur')} {workerName === DELO_BLANK ? '' : workerName}<br />{line('Ime in podpis', 'Nom et signature')}</div></div>
           </div>
         </>
       ) : (

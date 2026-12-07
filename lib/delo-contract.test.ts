@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  DELO_FOOD_FR,
+  DELO_FOOD_SL,
   buildDeloArticles,
   deloBirthLine,
   deloBlank,
   deloRepresentative,
   formatMga,
   mgaWords,
+  numberToFrench,
   numberToSlovenian,
   type Contract,
 } from './contracts.ts'
@@ -66,6 +69,7 @@ describe('pogodba o delu', () => {
       articles[4].body,
       'Plačilo znaša 700.000 MGA (sedemsto tisoč malgaških ariarijev) enkrat mesečno.',
     )
+    assert.equal(articles[5].body, DELO_FOOD_SL)
     assert.equal(articles[5].body, 'Delavec si hrano plača sam. Nadomestilo je všteto v plačilo.')
     assert.match(articles[6].body, /zaupne podatke/)
     assert.match(articles[7].body, /varne pogoje/)
@@ -85,5 +89,16 @@ describe('pogodba o delu', () => {
     )
     assert.equal(deloRepresentative({ repName: '', repTitle: '' }), '______________________________')
     assert.equal(deloRepresentative(null), '______________________________')
+  })
+
+  it('writes the French contract with the same pay and the matching food line', () => {
+    const articles = buildDeloArticles(kd(), 'fr')
+    assert.equal(numberToFrench(700000), 'sept cent mille')
+    assert.equal(articles[5].body, DELO_FOOD_FR)
+    assert.equal(articles[5].body, "Le travailleur paie sa nourriture lui-même. L'indemnité est comprise dans la rémunération.")
+    assert.match(articles[4].body, /700\.000 MGA/)
+    assert.match(articles[1].body, /7 décembre 2026/)
+    assert.doesNotMatch(articles[5].body, /Nadomestila za prehrano ni/)
+    assert.equal(buildDeloArticles(kd())[5].body, DELO_FOOD_SL)
   })
 })

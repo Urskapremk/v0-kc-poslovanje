@@ -35,6 +35,9 @@ export const DEFAULT_WORK_LOCATION = 'Nosy Komba, Madagascar'
 // polje, ki tam ni vpisano, ostane prazna črta.
 export const DELO_COMPANY_NAME = 'KOMBA CABANA SARL'
 export const DELO_WORK_HOURS = '8 ur na dan, 40 ur na teden'
+export const DELO_WORK_HOURS_FR = '8 heures par jour, 40 heures par semaine'
+export const DELO_FOOD_SL = 'Delavec si hrano plača sam. Nadomestilo je všteto v plačilo.'
+export const DELO_FOOD_FR = "Le travailleur paie sa nourriture lui-même. L'indemnité est comprise dans la rémunération."
 export const DELO_WORK_LOCATION = 'Komba Cabana, Nosy Komba, Madagascar'
 export const DELO_BLANK = '______________________________'
 export const DELO_ORDER_GIVER = 'Borut Retelj'
@@ -115,6 +118,18 @@ export function formatDateFr(iso: string | null | undefined): string {
   const d = new Date(iso)
   if (isNaN(d.getTime())) return ''
   return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
+export function formatDateFrLong(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+export function deloShownLanguage(language: string | null | undefined): 'sl' | 'fr' | 'bilingual' {
+  if (language === 'fr' || language === 'bilingual') return language
+  return 'sl'
 }
 
 export function formatDateSl(iso: string | null | undefined): string {
@@ -229,6 +244,53 @@ export function numberToSlovenian(n: number): string {
   return parts.join(' ')
 }
 
+const FR_ONES = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize']
+
+function frUnder100(n: number, final: boolean): string {
+  if (n < 17) return FR_ONES[n]
+  if (n < 20) return `dix-${FR_ONES[n - 10]}`
+  if (n < 70) {
+    const tens = ['', '', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante']
+    const t = Math.floor(n / 10)
+    const o = n % 10
+    if (o === 0) return tens[t]
+    if (o === 1) return `${tens[t]} et un`
+    return `${tens[t]}-${FR_ONES[o]}`
+  }
+  if (n < 80) return n === 71 ? 'soixante et onze' : `soixante-${frUnder100(n - 60, true)}`
+  if (n === 80) return final ? 'quatre-vingts' : 'quatre-vingt'
+  return `quatre-vingt-${frUnder100(n - 80, true)}`
+}
+
+function frUnder1000(n: number, final: boolean): string {
+  if (n < 100) return frUnder100(n, final)
+  const hundreds = Math.floor(n / 100)
+  const rest = n % 100
+  let hundred = hundreds === 1 ? 'cent' : `${FR_ONES[hundreds]} cent`
+  if (final && rest === 0 && hundreds > 1) hundred += 's'
+  return rest ? `${hundred} ${frUnder100(rest, true)}` : hundred
+}
+
+// 700000 → sept cent mille
+export function numberToFrench(n: number): string {
+  const v = Math.abs(Math.round(n))
+  if (v === 0) return 'zéro'
+  const millions = Math.floor(v / 1_000_000)
+  const thousands = Math.floor((v % 1_000_000) / 1000)
+  const rest = v % 1000
+  const parts: string[] = []
+  if (millions === 1) parts.push('un million')
+  else if (millions > 1) parts.push(`${frUnder1000(millions, false)} millions`)
+  if (thousands === 1) parts.push('mille')
+  else if (thousands > 1) parts.push(`${frUnder1000(thousands, false)} mille`)
+  if (rest) parts.push(frUnder1000(rest, true))
+  return parts.join(' ')
+}
+
+export function mgaWordsFr(n: number): string {
+  return `${numberToFrench(n)} ariary malgaches`
+}
+
 export function mgaWords(n: number): string {
   const words = numberToSlovenian(n)
   const v = Math.abs(Math.round(n))
@@ -252,20 +314,88 @@ export function deloRepresentative(company?: Pick<CompanySettings, 'repName' | '
   return deloBlank([name, title].filter(Boolean).join(', '))
 }
 
-export function deloBirthLine(snapshot: ContractSnapshot | null | undefined): string {
-  const date = formatDateSl(snapshot?.dateOfBirth)
+export function deloBirthLine(
+  snapshot: ContractSnapshot | null | undefined,
+  language: 'sl' | 'fr' = 'sl',
+): string {
+  const date = language === 'fr' ? formatDateFrLong(snapshot?.dateOfBirth) : formatDateSl(snapshot?.dateOfBirth)
   const place = (snapshot?.placeOfBirth ?? '').trim()
   return deloBlank([date, place].filter(Boolean).join(', '))
 }
 
-// Členi pogodbe o delu. Datum, kraj, ure in znesek pridejo s pogodbe,
-// da je ista vrsta uporabna za naslednje občasne delavce.
-export function buildDeloArticles(contract: Contract): ContractArticle[] {
-  const start = formatDateSl(contract.startDate) || DELO_BLANK
+function deloHours(contract: Contract, language: 'sl' | 'fr'): string {
+  const stored = (contract.workHours || '').trim() || DELO_WORK_HOURS
+  if (language === 'fr' && stored === DELO_WORK_HOURS) return DELO_WORK_HOURS_FR
+  return stored
+}
+
+// Členi pogodbe o delu. Datum, kraj, ure in znesek pridejo s pogodbe.
+// Slovensko ostane slovensko. Francosko prevede besedilo, ne zneska in ne datuma vrednosti.
+export function buildDeloArticles(contract: Contract, language: 'sl' | 'fr' = 'sl'): ContractArticle[] {
+  const french = language === 'fr'
+  const start = (french ? formatDateFrLong(contract.startDate) : formatDateSl(contract.startDate)) || DELO_BLANK
   const place = (contract.workLocation || '').trim() || DELO_WORK_LOCATION
-  const hours = (contract.workHours || '').trim() || DELO_WORK_HOURS
+  const hours = deloHours(contract, language)
   const amount = formatMga(contract.salary || 0)
-  const words = mgaWords(contract.salary || 0)
+  const words = french ? mgaWordsFr(contract.salary || 0) : mgaWords(contract.salary || 0)
+  if (french) {
+    return [
+      {
+        num: '1',
+        title: 'Objet du contrat',
+        body:
+          `Le travail est exécuté sur les ordres individuels de ${DELO_ORDER_GIVER}, qui fixe pour ${DELO_COMPANY_NAME} le type, l'étendue, la priorité et le mode du travail. La nature du travail est fixée selon les besoins. Le travailleur l'exécute avec soin et dans les délais.`,
+      },
+      {
+        num: '2',
+        title: 'Durée',
+        body: `Le contrat prend effet le ${start} et dure jusqu'à révocation. Le travail commence le ${start}.`,
+      },
+      {
+        num: '3',
+        title: 'Lieu de travail',
+        body: `Le lieu d'exécution du travail est ${place}.`,
+      },
+      {
+        num: '4',
+        title: 'Durée du travail',
+        body: `La durée du travail est de ${hours}. L'horaire est fixé par ${DELO_ORDER_GIVER}.`,
+      },
+      {
+        num: '5',
+        title: 'Rémunération',
+        body: `La rémunération est de ${amount} MGA (${words}), une fois par mois.`,
+      },
+      {
+        num: '6',
+        title: 'Nourriture',
+        body: DELO_FOOD_FR,
+      },
+      {
+        num: '7',
+        title: 'Obligations du travailleur',
+        body:
+          `Le travailleur est tenu de suivre les instructions de ${DELO_ORDER_GIVER}, de travailler avec soin, de respecter l'horaire, de prendre soin du matériel, de l'hygiène et de la sécurité, de respecter les hôtes et le personnel, de signaler toute absence et de garder les données confidentielles.`,
+      },
+      {
+        num: '8',
+        title: "Obligations du donneur d'ordre",
+        body: "L'entreprise assure des conditions de travail sûres et paie le montant mensuel.",
+      },
+      {
+        num: '9',
+        title: 'Fin du contrat',
+        body:
+          'Chaque partie peut résilier le contrat par écrit conformément à la législation de Madagascar. Le contrat peut aussi prendre fin par accord écrit. Ce qui est dû est alors réglé.',
+      },
+      {
+        num: '10',
+        title: 'Dispositions finales',
+        body:
+          'Les modifications du présent contrat sont conclues par écrit. La législation de Madagascar comble les lacunes. Le contrat est établi en deux exemplaires.',
+      },
+    ]
+  }
   return [
     {
       num: '1',
@@ -296,7 +426,7 @@ export function buildDeloArticles(contract: Contract): ContractArticle[] {
     {
       num: '6',
       title: 'Prehrana',
-      body: 'Delavec si hrano plača sam. Nadomestilo je všteto v plačilo.',
+      body: DELO_FOOD_SL,
     },
     {
       num: '7',
