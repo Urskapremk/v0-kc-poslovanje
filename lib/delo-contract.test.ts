@@ -3,6 +3,8 @@ import { describe, it } from 'node:test'
 import {
   buildDeloArticles,
   deloBirthLine,
+  deloBlank,
+  deloRepresentative,
   formatMga,
   mgaWords,
   numberToSlovenian,
@@ -71,5 +73,17 @@ describe('pogodba o delu', () => {
     assert.match(articles[8].body, /pisnim sporazumom/)
     assert.match(articles[9].body, /dveh izvodih/)
     assert.equal(deloBirthLine(kd().snapshot), '______________________________')
+  })
+
+  it('prints stored company lines and leaves a missing field blank', () => {
+    assert.equal(deloBlank('Villa MADINA I'), 'Villa MADINA I')
+    assert.equal(deloBlank(''), '______________________________')
+    assert.equal(deloBlank(null), '______________________________')
+    assert.equal(
+      deloRepresentative({ repName: 'Borut RETELJ', repTitle: 'Gérant' }),
+      'Borut RETELJ, Gérant',
+    )
+    assert.equal(deloRepresentative({ repName: '', repTitle: '' }), '______________________________')
+    assert.equal(deloRepresentative(null), '______________________________')
   })
 })

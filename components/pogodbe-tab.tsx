@@ -16,7 +16,7 @@ import {
   DEFAULT_WORK_HOURS, DEFAULT_WORK_LOCATION,
   DELO_WORK_HOURS, DELO_WORK_LOCATION, DELO_COMPANY_NAME, DELO_BLANK,
   formatDateFr, formatDateSl, formatMga, genderLabelFr, fullNameFromSnapshot, buildContractArticles, buildDeloArticles,
-  isDeloContract, deloBlank, deloBirthLine,
+  isDeloContract, deloBlank, deloBirthLine, deloRepresentative,
   type Contract, type ContractType, type ContractLanguage, type ContractSnapshot,
   type CompanySettings,
 } from '@/lib/contracts'
@@ -481,7 +481,7 @@ function NewContractModal({
               ))}
             </select>
             {isDelo && (
-              <p className="mt-1 text-[11px] text-white/30">Za občasno delo. Delavec ni zaposlen. Sedež, NIF, STAT, RCS in zastopnik na pogodbi ostanejo prazne črte.</p>
+              <p className="mt-1 text-[11px] text-white/30">Za občasno delo. Delavec ni zaposlen. Sedež, NIF, STAT, RCS in zastopnik se prepišejo iz Podatkov podjetij.</p>
             )}
           </div>
           <div>
@@ -789,7 +789,7 @@ function EditContractModal({
             )}
           </div>
           {isDelo ? (
-            <div className="mt-2 text-white/30">Ime in osebni podatki se vpišejo na tej pogodbi. Sedež, NIF, STAT, RCS in zastopnik ostanejo prazne črte.</div>
+            <div className="mt-2 text-white/30">Ime in osebni podatki se vpišejo na tej pogodbi. Sedež, NIF, STAT, RCS in zastopnik se prepišejo iz Podatkov podjetij.</div>
           ) : (
             <>
               <div className="mt-2 grid grid-cols-1 gap-0.5 text-white/50 sm:grid-cols-2">
@@ -932,6 +932,7 @@ function ContractPrint({ contract, company, screen }: { contract: Contract; comp
   const articles = delo ? buildDeloArticles(contract) : buildContractArticles(contract, company)
   const workerName = deloBlank(fullName)
   const signedOn = formatDateSl(contract.startDate)
+  const companyName = (company?.name ?? '').trim() || DELO_COMPANY_NAME
 
   return (
     <div className={screen ? 'contract-print screen' : 'contract-print'}>
@@ -973,19 +974,19 @@ function ContractPrint({ contract, company, screen }: { contract: Contract; comp
         <>
           <div className="c-header">
             <img className="c-logo" src="/images/komba-logo-color.png" alt="Komba Cabana" />
-            <div className="c-company">{DELO_COMPANY_NAME}</div>
+            <div className="c-company">{companyName}</div>
           </div>
           <div className="c-title">Pogodba o delu</div>
           <div className="c-num">N° {contract.contractNumber}</div>
           <div className="c-parties">
             <p className="c-section-title">Pogodbeni stranki</p>
             <p style={{ marginTop: 8, fontWeight: 700 }}>Naročnik</p>
-            <p>{DELO_COMPANY_NAME}</p>
-            <p>Sedež: {DELO_BLANK}</p>
-            <p>NIF: {DELO_BLANK}</p>
-            <p>STAT: {DELO_BLANK}</p>
-            <p>RCS: {DELO_BLANK}</p>
-            <p>Zastopnik: {DELO_BLANK}</p>
+            <p>{companyName}</p>
+            <p>Sedež: {deloBlank(company?.address)}</p>
+            <p>NIF: {deloBlank(company?.nifNumber)}</p>
+            <p>STAT: {deloBlank(company?.statNumber)}</p>
+            <p>RCS: {deloBlank(company?.rcsNumber)}</p>
+            <p>Zastopnik: {deloRepresentative(company)}</p>
             <p style={{ marginTop: 8, fontWeight: 700 }}>Delavec</p>
             <p>Ime in priimek: {workerName}</p>
             <p>Datum in kraj rojstva: {deloBirthLine(s)}</p>
@@ -1002,7 +1003,7 @@ function ContractPrint({ contract, company, screen }: { contract: Contract; comp
           </div>
           <p className="c-closing">Kraj in datum: Nosy Komba{signedOn ? `, ${signedOn}` : ''}.</p>
           <div className="c-signatures">
-            <div className="c-sign"><div className="line">{DELO_COMPANY_NAME}<br />Ime, podpis in žig</div></div>
+            <div className="c-sign"><div className="line">{companyName}<br />Ime, podpis in žig</div></div>
             <div className="c-sign"><div className="line">Delavec {workerName === DELO_BLANK ? '' : workerName}<br />Ime in podpis</div></div>
           </div>
         </>

@@ -31,7 +31,8 @@ export const DEFAULT_WORK_HOURS = '40 heures par semaine'
 export const DEFAULT_WORK_LOCATION = 'Nosy Komba, Madagascar'
 
 // Pogodba o delu: občasno delo, ki ni zaposlitev. Ime in osebni podatki se vpišejo
-// na pogodbo; sedež, NIF, STAT, RCS in zastopnik ostanejo prazne črte.
+// na pogodbo. Sedež, NIF, STAT, RCS in zastopnik pridejo iz podatkov podjetja;
+// polje, ki tam ni vpisano, ostane prazna črta.
 export const DELO_COMPANY_NAME = 'KOMBA CABANA SARL'
 export const DELO_WORK_HOURS = '8 ur na dan, 40 ur na teden'
 export const DELO_WORK_LOCATION = 'Komba Cabana, Nosy Komba, Madagascar'
@@ -242,6 +243,13 @@ export function mgaWords(n: number): string {
 export function deloBlank(value: string | null | undefined): string {
   const text = (value ?? '').trim()
   return text || DELO_BLANK
+}
+
+// Zastopnik iz shranjenih podatkov podjetja. Naziv se doda le, če je vpisan.
+export function deloRepresentative(company?: Pick<CompanySettings, 'repName' | 'repTitle'> | null): string {
+  const name = (company?.repName ?? '').trim()
+  const title = (company?.repTitle ?? '').trim()
+  return deloBlank([name, title].filter(Boolean).join(', '))
 }
 
 export function deloBirthLine(snapshot: ContractSnapshot | null | undefined): string {
