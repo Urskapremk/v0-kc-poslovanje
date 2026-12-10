@@ -62,6 +62,10 @@ function leaveDays(from: string, to: string): number {
   return Math.round((b.getTime() - a.getTime()) / 86400000) + 1
 }
 
+function joursLabel(n: number): string {
+  return `${formatDays(n)} ${Math.abs(n) === 1 ? 'jour' : 'jours'}`
+}
+
 function previousMonthNote(endISO: string): string {
   const d = parseISO(endISO)
   if (!d) return ''
@@ -203,7 +207,7 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
             fromLabel: slashDate(l.from),
             toLabel: slashDate(l.to),
             days: leaveDays(l.from, l.to),
-            paidLabel: l.paid ? 'plačano' : undefined,
+            paidLabel: l.paid ? 'payé' : undefined,
           })),
         congesAcquis: acquisNum,
         lines,
@@ -238,24 +242,24 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
           className="flex items-center gap-2 rounded-xl border border-[#c59b5b]/30 bg-[#c59b5b]/20 px-4 py-2 text-sm font-medium text-[#c59b5b] transition-colors hover:bg-[#c59b5b]/30 disabled:opacity-40"
         >
           <Printer className="h-4 w-4" />
-          {printing ? 'Pripravljam…' : 'Natisni / izvozi PDF'}
+          {printing ? 'Préparation…' : 'Imprimer / exporter PDF'}
         </button>
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-        <h3 className="mb-3 text-sm font-semibold text-white">Podatki delavca</h3>
+        <h3 className="mb-3 text-sm font-semibold text-white">Salarié</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Podjetje</span>
+            <span className={labelCls}>Société</span>
             <select className={`${inputCls} [color-scheme:dark]`} value={company} onChange={(e) => setCompany(e.target.value as 'sarl' | 'tourism')}>
               <option value="sarl" className="bg-[#143a49]">SARL Komba Cabana</option>
               <option value="tourism" className="bg-[#143a49]">SARL Komba Cabana Tourism</option>
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Izberi zaposlenega</span>
+            <span className={labelCls}>Choisir le salarié</span>
             <select className={`${inputCls} [color-scheme:dark]`} value={staffId} onChange={(e) => handleSelectStaff(e.target.value)}>
-              <option value="" className="bg-[#143a49]">— ročni vnos —</option>
+              <option value="" className="bg-[#143a49]">— saisie manuelle —</option>
               {staff.map((s) => (
                 <option key={s.id} value={s.id} className="bg-[#143a49]">
                   {`${s.lastName || ''} ${s.firstName || ''}`.trim() || s.staffName}
@@ -265,38 +269,38 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Ime in priimek (PRIIMEK Ime)</span>
-            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="npr. MANAVELO Arson" />
+            <span className={labelCls}>Nom et prénom (NOM Prénom)</span>
+            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="p. ex. MANAVELO Arson" />
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Vzdevek (Surnom)</span>
-            <input className={inputCls} value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="npr. Velo" />
+            <span className={labelCls}>Surnom</span>
+            <input className={inputCls} value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="p. ex. Velo" />
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Spol</span>
+            <span className={labelCls}>Sexe</span>
             <select className={`${inputCls} [color-scheme:dark]`} value={gender} onChange={(e) => setGender(e.target.value as 'f' | 'm')}>
-              <option value="m">Moški (Monsieur)</option>
-              <option value="f">Ženski (Madame)</option>
+              <option value="m">Homme (Monsieur)</option>
+              <option value="f">Femme (Madame)</option>
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Funkcija (francosko)</span>
-            <input className={inputCls} value={fonction} onChange={(e) => setFonction(e.target.value)} placeholder="npr. Jardinier non qualifié" />
+            <span className={labelCls}>Fonction</span>
+            <input className={inputCls} value={fonction} onChange={(e) => setFonction(e.target.value)} placeholder="p. ex. Jardinier non qualifié" />
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Poklicna skupina</span>
-            <input className={inputCls} value={groupe} onChange={(e) => setGroupe(e.target.value)} placeholder="npr. Groupe 1" />
+            <span className={labelCls}>Groupe professionnel</span>
+            <input className={inputCls} value={groupe} onChange={(e) => setGroupe(e.target.value)} placeholder="p. ex. Groupe 1" />
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Mesečna plača (Ar)</span>
+            <span className={labelCls}>Salaire mensuel (Ar)</span>
             <input className={inputCls} inputMode="numeric" value={salary} onChange={(e) => setSalary(e.target.value.replace(/[^\d]/g, ''))} placeholder="320000" />
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Datum zaposlitve</span>
+            <span className={labelCls}>Date d'embauche</span>
             <input type="date" className={`${inputCls} [color-scheme:dark]`} value={hireISO} onChange={(e) => setHireISO(e.target.value)} />
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Datum prenehanja</span>
+            <span className={labelCls}>Date de fin de contrat</span>
             <input
               type="date"
               className={`${inputCls} [color-scheme:dark]`}
@@ -309,19 +313,19 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
             />
           </label>
           <label className="flex flex-col gap-1 sm:col-span-2">
-            <span className={labelCls}>Razlog prenehanja</span>
+            <span className={labelCls}>Motif de rupture</span>
             <input className={inputCls} value={rupture} onChange={(e) => setRupture(e.target.value)} />
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Odpovedni rok – neopravljen in plačan (dni)</span>
+            <span className={labelCls}>Préavis non effectué et indemnisé (jours)</span>
             <input className={inputCls} value={preavisDays} onChange={(e) => setPreavisDays(e.target.value)} />
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Delovni dnevi v zadnjem mesecu</span>
+            <span className={labelCls}>Jours travaillés du dernier mois</span>
             <input className={inputCls} value={workedDays} onChange={(e) => setWorkedDaysOverride(e.target.value)} />
           </label>
           <label className="flex flex-col gap-1 sm:col-span-2">
-            <span className={labelCls}>Opomba o že plačani plači</span>
+            <span className={labelCls}>Note sur le salaire déjà payé</span>
             <input className={inputCls} value={lastPaidNote} onChange={(e) => setNoteOverride(e.target.value)} />
           </label>
         </div>
@@ -329,21 +333,21 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
 
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-white">Dopust (Congés payés)</h3>
+          <h3 className="text-sm font-semibold text-white">Congés payés</h3>
           <button
             onClick={() => setLeaves((l) => [...l, { id: `${Date.now()}`, from: '', to: '' }])}
             className="flex items-center gap-1 rounded-lg bg-white/5 px-3 py-1.5 text-xs text-white/70 hover:bg-white/10"
           >
-            <Plus className="h-3.5 w-3.5" /> Dodaj obdobje
+            <Plus className="h-3.5 w-3.5" /> Ajouter une période
           </button>
         </div>
         <div className="flex flex-col gap-2">
-          {leaves.length === 0 && <p className="text-xs text-white/40">Ni vnesenih obdobij dopusta.</p>}
+          {leaves.length === 0 && <p className="text-xs text-white/40">Aucune période de congé saisie.</p>}
           {leaves.map((l) => (
             <div key={l.id} className="flex flex-wrap items-center gap-2">
               <input
                 type="date"
-                aria-label="Od"
+                aria-label="Du"
                 className={`${inputCls} [color-scheme:dark]`}
                 value={l.from}
                 onChange={(e) => setLeaves((all) => all.map((x) => (x.id === l.id ? { ...x, from: e.target.value } : x)))}
@@ -351,16 +355,16 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
               <span className="text-white/40">–</span>
               <input
                 type="date"
-                aria-label="Do"
+                aria-label="Au"
                 className={`${inputCls} [color-scheme:dark]`}
                 value={l.to}
                 onChange={(e) => setLeaves((all) => all.map((x) => (x.id === l.id ? { ...x, to: e.target.value } : x)))}
               />
-              <span className="min-w-16 text-sm text-white/70">{leaveDays(l.from, l.to)} dni</span>
-              {l.paid ? <span className="text-sm font-medium text-[#8fae92]">plačano</span> : null}
+              <span className="min-w-16 text-sm text-white/70">{joursLabel(leaveDays(l.from, l.to))}</span>
+              {l.paid ? <span className="text-sm font-medium text-[#8fae92]">payé</span> : null}
               <button
                 onClick={() => setLeaves((all) => all.filter((x) => x.id !== l.id))}
-                aria-label="Odstrani obdobje"
+                aria-label="Retirer la période"
                 className="rounded-lg p-2 text-white/40 hover:bg-white/5 hover:text-red-300"
               >
                 <Trash2 className="h-4 w-4" />
@@ -370,54 +374,54 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Pridobljeni dnevi (acquis)</span>
-            <input className={inputCls} value={acquis} onChange={(e) => setAcquis(e.target.value)} placeholder="npr. 16,875" />
+            <span className={labelCls}>Congés acquis</span>
+            <input className={inputCls} value={acquis} onChange={(e) => setAcquis(e.target.value)} placeholder="p. ex. 16,875" />
           </label>
           <div className="flex flex-col gap-1">
-            <span className={labelCls}>Izrabljeno</span>
-            <span className="py-2 text-sm text-white">{formatDays(takenNum)} dni</span>
+            <span className={labelCls}>Congés pris</span>
+            <span className="py-2 text-sm text-white">{joursLabel(takenNum)}</span>
           </div>
           <div className="flex flex-col gap-1">
-            <span className={labelCls}>Preostanek</span>
-            <span className="py-2 text-sm font-semibold text-[#c59b5b]">{formatDays(soldeConges)} dni</span>
+            <span className={labelCls}>Solde</span>
+            <span className="py-2 text-sm font-semibold text-[#c59b5b]">{joursLabel(soldeConges)}</span>
           </div>
         </div>
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-        <h3 className="mb-3 text-sm font-semibold text-white">Končni obračun</h3>
+        <h3 className="mb-3 text-sm font-semibold text-white">Décompte</h3>
         <div className="flex flex-col divide-y divide-white/5 text-sm">
           {lines.map((l) => (
             <div key={l.label} className="flex items-center justify-between gap-3 py-2">
               <span className="text-white/70">{l.label}</span>
-              <span className="text-white/50">{formatDays(l.days)} dni</span>
+              <span className="text-white/50">{joursLabel(l.days)}</span>
               <span className="min-w-28 text-right text-white">{formatAr(l.amount)}</span>
             </div>
           ))}
           <div className="flex items-center justify-between gap-3 py-2 font-semibold">
-            <span className="text-white">Skupaj za plačilo</span>
+            <span className="text-white">Total à payer</span>
             <span className="text-[#c59b5b]">{formatAr(total)}</span>
           </div>
         </div>
-        <p className="mt-2 text-xs text-white/40">Dnevna postavka = mesečna plača / 30 · {numberToFrenchWords(total)} ariary</p>
+        <p className="mt-2 text-xs text-white/40">Taux journalier = salaire mensuel / 30 · {numberToFrenchWords(total)} ariary</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Kraj</span>
+            <span className={labelCls}>Lieu</span>
             <input className={inputCls} value={place} onChange={(e) => setPlace(e.target.value)} />
           </label>
           <label className="flex flex-col gap-1">
-            <span className={labelCls}>Datum dokumenta</span>
+            <span className={labelCls}>Date du document</span>
             <input type="date" className={`${inputCls} [color-scheme:dark]`} value={docISO} onChange={(e) => setDocISO(e.target.value)} />
           </label>
         </div>
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-        <h3 className="mb-1 text-sm font-semibold text-white">Predogled dokumenta</h3>
-        <p className="mb-3 text-xs text-white/40">Dokument se izračuna sproti iz zgornjih podatkov.</p>
+        <h3 className="mb-1 text-sm font-semibold text-white">Aperçu du document</h3>
+        <p className="mb-3 text-xs text-white/40">Le document se calcule à partir des données ci-dessus.</p>
         <div className="overflow-x-auto rounded-xl bg-[#e9e4da] p-4">
           <iframe
-            title="Predogled končnega obračuna"
+            title="Aperçu du solde de tout compte"
             srcDoc={previewHtml}
             className="mx-auto block h-[1180px] w-[820px] max-w-none rounded-md border-0 bg-card shadow-lg"
           />
