@@ -66,6 +66,23 @@ function joursLabel(n: number): string {
   return `${formatDays(n)} ${Math.abs(n) === 1 ? 'jour' : 'jours'}`
 }
 
+function isVelo(s: StaffLite): boolean {
+  return [s.staffName, s.nickname, s.firstName, s.lastName].some((part) => {
+    const name = (part || '').trim().toLowerCase()
+    return name === 'velo' || name.includes('manavelo')
+  })
+}
+
+// The staff card keeps the 300 000 Ar cost figure. Velo's fin de contrat
+// uses the contractual 320 000 Ar, so a fresh open does not recalculate
+// préavis and décembre from the cost salary.
+const VELO_CONTRACT_SALARY_AR = 320000
+
+function certificateMonthlySalary(s: StaffLite): number {
+  if (isVelo(s)) return VELO_CONTRACT_SALARY_AR
+  return Number(s.officialSalary || s.monthlySalary || 0)
+}
+
 function previousMonthNote(endISO: string): string {
   const d = parseISO(endISO)
   if (!d) return ''
@@ -147,7 +164,7 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
     if (s.startDate) setHireISO(String(s.startDate).slice(0, 10))
     if (s.endDate) setEndISO(String(s.endDate).slice(0, 10))
     if (s.wageCategory) setGroupe(s.wageCategory)
-    const sal = Number(s.officialSalary || s.monthlySalary || 0)
+    const sal = certificateMonthlySalary(s)
     if (sal > 0) setSalary(String(sal))
     if (s.company === 'tourism' || s.company === 'sarl') setCompany(s.company)
     setWorkedDaysOverride(null)
