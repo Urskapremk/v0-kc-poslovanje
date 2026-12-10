@@ -81,6 +81,38 @@ export async function getAllLeaveRequests() {
   }))
 }
 
+function isoDay(v: unknown): string {
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    const y = v.getFullYear()
+    const m = String(v.getMonth() + 1).padStart(2, '0')
+    const d = String(v.getDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+  const match = String(v ?? '').match(/^(\d{4}-\d{2}-\d{2})/)
+  return match ? match[1] : ''
+}
+
+// Porabljen redni dopust za končni obračun. Samo branje: nepodpisana obdobja
+// ostanejo, zavrnjena ne. Bolniška, izredni in neplačan dopust se ne prenašajo.
+export async function getUsedAnnualLeaveRanges(staffId: string): Promise<{ id: string; from: string; to: string }[]> {
+  if (!staffId) return []
+  const result = await db.execute(
+    sql`SELECT id, "startDate", "endDate"
+        FROM leave_requests
+        WHERE "staffId" = ${staffId}
+          AND "leaveType" = 'annual'
+          AND COALESCE(status, '') != 'rejected'
+        ORDER BY "startDate" ASC, "endDate" ASC`,
+  )
+  return result.rows
+    .map((r) => ({
+      id: String(r.id),
+      from: isoDay(r.startDate),
+      to: isoDay(r.endDate),
+    }))
+    .filter((r) => r.from && r.to)
+}
+
 export async function getLeaveRequests(department: string) {
   await ensureLeaveColumns()
   const result = await db.execute(

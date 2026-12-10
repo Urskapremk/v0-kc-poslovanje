@@ -1,7 +1,8 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { Plus, Printer, Trash2 } from 'lucide-react'
+import { getUsedAnnualLeaveRanges } from '@/app/actions/leave'
 import {
   buildSoldeToutCompteHtml,
   formatAr,
@@ -25,7 +26,7 @@ type StaffLite = {
   company?: string
 }
 
-type Leave = { id: string; from: string; to: string }
+type Leave = { id: string; from: string; to: string; paid?: boolean }
 
 const MONTHS_FR = [
   'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
@@ -128,8 +129,9 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
   const [place, setPlace] = useState('Nosy Be')
   const [docISO, setDocISO] = useState(todayISO())
   const [printing, setPrinting] = useState(false)
+  const leaveLoad = useRef(0)
 
-  function handleSelectStaff(id: string) {
+  async function handleSelectStaff(id: string) {
     setStaffId(id)
     const s = staff.find((m) => m.id === id)
     if (!s) return
@@ -146,6 +148,11 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
     if (s.company === 'tourism' || s.company === 'sarl') setCompany(s.company)
     setWorkedDaysOverride(null)
     setNoteOverride(null)
+    const token = ++leaveLoad.current
+    setLeaves([])
+    const ranges = await getUsedAnnualLeaveRanges(id)
+    if (token !== leaveLoad.current) return
+    setLeaves(ranges.map((r) => ({ id: r.id, from: r.from, to: r.to, paid: true })))
   }
 
   const salaryNum = Number(salary) || 0
@@ -192,7 +199,12 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
         lastPaidNote: lastPaidNote.trim(),
         leaves: leaves
           .filter((l) => l.from && l.to)
-          .map((l) => ({ fromLabel: slashDate(l.from), toLabel: slashDate(l.to), days: leaveDays(l.from, l.to) })),
+          .map((l) => ({
+            fromLabel: slashDate(l.from),
+            toLabel: slashDate(l.to),
+            days: leaveDays(l.from, l.to),
+            paidLabel: l.paid ? 'plačano' : undefined,
+          })),
         congesAcquis: acquisNum,
         lines,
         total,
@@ -345,6 +357,7 @@ export default function SoldeToutCompteForm({ staff }: { staff: StaffLite[] }) {
                 onChange={(e) => setLeaves((all) => all.map((x) => (x.id === l.id ? { ...x, to: e.target.value } : x)))}
               />
               <span className="min-w-16 text-sm text-white/70">{leaveDays(l.from, l.to)} dni</span>
+              {l.paid ? <span className="text-sm font-medium text-[#8fae92]">plačano</span> : null}
               <button
                 onClick={() => setLeaves((all) => all.filter((x) => x.id !== l.id))}
                 aria-label="Odstrani obdobje"

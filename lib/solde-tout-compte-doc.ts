@@ -5,7 +5,7 @@
 import { EMBEDDED_CERT_FONTS_CSS } from './certifikat-fonts'
 import { chamferFrameSvg } from './certifikat-travail-doc'
 
-export type SoldeLeavePeriod = { fromLabel: string; toLabel: string; days: number }
+export type SoldeLeavePeriod = { fromLabel: string; toLabel: string; days: number; paidLabel?: string }
 export type SoldeLine = { label: string; days: number; amount: number }
 
 export type SoldeMeta = {
@@ -138,7 +138,7 @@ export function buildSoldeToutCompteHtml(m: SoldeMeta): string {
     ? m.leaves
         .map(
           (l) =>
-            `<tr><td>Du ${esc(l.fromLabel)} au ${esc(l.toLabel)}</td><td class="num">${esc(formatDays(l.days))}</td></tr>`,
+            `<tr><td>Du ${esc(l.fromLabel)} au ${esc(l.toLabel)}${l.paidLabel ? ` · ${esc(l.paidLabel)}` : ''}</td><td class="num">${esc(formatDays(l.days))}</td></tr>`,
         )
         .join('')
     : `<tr><td colspan="2" class="empty">Aucun congé pris</td></tr>`
