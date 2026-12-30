@@ -89,4 +89,24 @@ describe("excursion invoice price parts", () => {
     assert.equal(parseExcursionEur("104,17"), 104.17)
     assert.equal(parseExcursionEur("-1"), null)
   })
+
+  it("still matches after the line name no longer contains the catalog name", () => {
+    const matched = matchExcursionLineBooking(
+      { name: "Izlet: Maki park Ampangorina - 2 pax | Vklj: Nero", eventDate: "2026-11-20", priceAr: 500016 },
+      [nosyKomba],
+      () => "Excursion Island Nosy Komba",
+      4800,
+    )
+    assert.equal(matched?.guestPrice, 104.17)
+  })
+
+  it("does not attach a free-typed custom excursion to a booking on the same day", () => {
+    const matched = matchExcursionLineBooking(
+      { name: "Private sunset boat", eventDate: "2026-11-20", priceAr: 500016 },
+      [nosyKomba],
+      () => "Excursion Island Nosy Komba",
+      4800,
+    )
+    assert.equal(matched, null)
+  })
 })

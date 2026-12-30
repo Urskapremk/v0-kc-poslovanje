@@ -1008,6 +1008,19 @@ export async function updateOrderItemDate(id: string, eventDate: string) {
   revalidatePath('/')
 }
 
+// Correct the stored name of one excursion bill line. The catalog excursion
+// name and every other guest line stay as they are.
+export async function updateOrderItemName(id: string, name: string) {
+  const clean = String(name || '').trim()
+  if (!clean) throw new Error('Vnesi naziv izleta')
+  const [item] = await db.select().from(orderItems).where(eq(orderItems.id, id)).limit(1)
+  if (!item) throw new Error('Postavka ni najdena')
+  if (item.category !== 'Izlet') throw new Error('To ni vrstica izleta')
+  await db.update(orderItems).set({ name: clean }).where(eq(orderItems.id, id))
+  revalidatePath('/')
+  revalidatePath(`/racun/${item.reservationId}`)
+}
+
 // Mark an order item (e.g. massage, snack, excursion) as complimentary ("On House") or billable again.
 // Free items are set to PAID so they leave the "to pay" list and are excluded from the invoice total.
 export async function toggleOrderItemFree(id: string, free: boolean) {
@@ -2381,12 +2394,16 @@ async function syncExcursionInvoiceLine(
     ))
 
   const oldDate = previous.date
+  const sameDay = (it: { eventDate?: string | null }) => !(oldDate && it.eventDate && it.eventDate !== oldDate)
   let candidates = items.filter((it) => {
     const name = (it.name || '').toLowerCase()
     if (!oldName || !name.includes(oldName)) return false
-    if (oldDate && it.eventDate && it.eventDate !== oldDate) return false
-    return true
+    return sameDay(it)
   })
+  // A line whose name was corrected by hand no longer contains the catalog name.
+  if (candidates.length === 0) {
+    candidates = items.filter((it) => sameDay(it) && /^(Izlet|Excursion):/i.test(it.name || '') && /\bpax\b/i.test(it.name || ''))
+  }
   if (candidates.length > 1) {
     const paxRe = new RegExp(`-\\s*${previous.pax}\\s*pax\\b`, 'i')
     const withPax = candidates.filter((it) => paxRe.test(it.name || ''))
@@ -2395,6 +2412,7 @@ async function syncExcursionInvoiceLine(
   }
   if (candidates.length !== 1) return
   const item = candidates[0]
+  const keepCustomName = Boolean(oldName) && !(item.name || '').toLowerCase().includes(oldName)
 
   const boatName = booking.boatId
     ? ((await db.select({ name: boats.name }).from(boats).where(eq(boats.id, booking.boatId)).limit(1))[0]?.name || '')
@@ -2424,7 +2442,7 @@ async function syncExcursionInvoiceLine(
   const paymentStatus = isPaid ? 'PAID' : (booking.paymentStatus === 'UNPAID' ? 'UNPAID' : item.paymentStatus)
 
   await db.update(orderItems).set({
-    name,
+    name: keepCustomName ? item.name : name,
     eventDate,
     refPriceAr: totalAr,
     priceAr: item.isFree ? item.priceAr : (isPaid ? 0 : totalAr),

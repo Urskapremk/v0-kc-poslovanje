@@ -41,6 +41,7 @@ import {
   addOrderItem,
   deleteOrderItem,
   updateOrderItemDate,
+  updateOrderItemName,
   updateExchangeRate,
   checkOverlap,
   addExcursionBooking,
@@ -2098,6 +2099,9 @@ export default function KombaCabanaApp() {
   // Which delivery-note item's service date is being corrected, and the picked value.
   const [dateEditItem, setDateEditItem] = React.useState<string | null>(null);
   const [dateEditVal, setDateEditVal] = React.useState("");
+  // Which excursion line's stored name is being corrected, and the typed value.
+  const [nameEditItem, setNameEditItem] = React.useState<string | null>(null);
+  const [nameEditVal, setNameEditVal] = React.useState("");
   // Which bar (delivery-note) item's quantity is being corrected, and the typed value.
   const [qtyEditItem, setQtyEditItem] = React.useState<string | null>(null);
   const [qtyEditVal, setQtyEditVal] = React.useState("");
@@ -2757,6 +2761,26 @@ async function handleCreateReservation() {
       showMsg("Datum postavke popravljen.");
     } catch {
       showMsg("Popravek datuma ni uspel. Poskusite znova.");
+    }
+    setSaving(false);
+  }
+
+  // Correct the stored name of one excursion bill line. Other lines stay as they are.
+  async function handleSaveItemName(itemId: string) {
+    const clean = nameEditVal.trim();
+    if (!clean) {
+      showMsg("Vnesi naziv izleta.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateOrderItemName(itemId, clean);
+      setNameEditItem(null);
+      setNameEditVal("");
+      refresh();
+      showMsg("Naziv izleta popravljen.");
+    } catch {
+      showMsg("Popravek naziva ni uspel. Poskusite znova.");
     }
     setSaving(false);
   }
@@ -7498,6 +7522,8 @@ function GuestCard() {
       setLineNotes({});
       setPriceEditId(null);
       setPriceDraft({});
+      setNameEditItem(null);
+      setNameEditVal("");
       lineNoteDrafts.current = {};
       lineNoteEdit.current = {};
       lineNoteError.current = {};
@@ -8213,14 +8239,30 @@ function GuestCard() {
                           onClick={() => {
                             setDateEditItem(item.id);
                             setDateEditVal(/^\d{4}-\d{2}-\d{2}$/.test(item.serviceDate || '') ? item.serviceDate! : '');
+                            setNameEditItem(null);
                           }}
                         ><Calendar className="h-2.5 w-2.5" />Popravi datum</button>
+                      )}
+                      {item.category === "Izlet" && !item.isBarItem && (
+                        <button
+                          type="button"
+                          className="inline-flex min-w-[96px] cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[#3f6b7d]/30 bg-[#3f6b7d]/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#3f6b7d] transition-colors hover:bg-[#3f6b7d]/20"
+                          onClick={() => {
+                            setNameEditItem(item.id);
+                            setNameEditVal(item.name || "");
+                            setDateEditItem(null);
+                            setPriceEditId(null);
+                          }}
+                        ><Pencil className="h-2.5 w-2.5" />Popravi naziv</button>
                       )}
                       {item.category === "Izlet" && !item.isBarItem && excursionPartsFor(item).length > 0 && (
                         <button
                           type="button"
                           className="inline-flex min-w-[96px] cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[#3f6b7d]/30 bg-[#3f6b7d]/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#3f6b7d] transition-colors hover:bg-[#3f6b7d]/20"
-                          onClick={() => openExcursionPrice(item)}
+                          onClick={() => {
+                            setNameEditItem(null);
+                            openExcursionPrice(item);
+                          }}
                         ><Pencil className="h-2.5 w-2.5" />Popravi ceno</button>
                       )}
                       {item.isBarItem && (
@@ -8254,6 +8296,29 @@ function GuestCard() {
                        >Shrani</button>
                        <button
                          onClick={() => { setDateEditItem(null); setDateEditVal(""); }}
+                         className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#0f2e3a]/20 px-3 py-1 text-[11px] font-medium text-[#2b2622]/70 transition-colors hover:bg-[#0f2e3a]/5"
+                       >Preklici</button>
+                     </div>
+                   )}
+                   {nameEditItem === item.id && (
+                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#0f2e3a]/10 pt-3">
+                       <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#2b2622]/55">Nov naziv:</span>
+                       <input
+                         type="text"
+                         value={nameEditVal}
+                         onChange={(e) => setNameEditVal(e.target.value)}
+                         onKeyDown={(e) => {
+                           if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) handleSaveItemName(item.id);
+                         }}
+                         className="min-w-[16rem] flex-1 rounded-lg border border-[#0f2e3a]/20 bg-white/60 px-2.5 py-1 text-[13px] text-[#0f2e3a] [color-scheme:light]"
+                       />
+                       <button
+                         disabled={saving}
+                         onClick={() => handleSaveItemName(item.id)}
+                         className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#4f7a54]/40 bg-[#4f7a54]/15 px-3 py-1 text-[11px] font-semibold text-[#4f7a54] transition-colors hover:bg-[#4f7a54]/25 disabled:opacity-50"
+                       >Shrani</button>
+                       <button
+                         onClick={() => { setNameEditItem(null); setNameEditVal(""); }}
                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#0f2e3a]/20 px-3 py-1 text-[11px] font-medium text-[#2b2622]/70 transition-colors hover:bg-[#0f2e3a]/5"
                        >Preklici</button>
                      </div>
@@ -8368,12 +8433,38 @@ function GuestCard() {
                           {item.isFree && (
                             <button className="cursor-pointer text-white/50 transition-colors hover:text-white/80" onClick={() => handleToggleFree(item, false)}>Placljivo</button>
                           )}
+                          {item.category === "Izlet" && !item.isBarItem && (
+                            <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-[#7fa8b8] transition-colors hover:text-[#7fa8b8]/70" onClick={() => { setNameEditItem(item.id); setNameEditVal(item.name || ""); setPriceEditId(null); }}><Pencil className="h-4 w-4" />Popravi naziv</button>
+                          )}
                           {item.category === "Izlet" && !item.isBarItem && excursionPartsFor(item).length > 0 && (
-                            <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-[#7fa8b8] transition-colors hover:text-[#7fa8b8]/70" onClick={() => openExcursionPrice(item)}><Pencil className="h-4 w-4" />Popravi ceno</button>
+                            <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-[#7fa8b8] transition-colors hover:text-[#7fa8b8]/70" onClick={() => { setNameEditItem(null); openExcursionPrice(item); }}><Pencil className="h-4 w-4" />Popravi ceno</button>
                           )}
                           <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-[#bc7d67] transition-colors hover:text-[#bc7d67]/70" onMouseDown={(e) => e.preventDefault()} onClick={(e) => removePaymentLine(e, item)}><Trash2 className="h-4 w-4" />Odstrani</button>
                         </div>
                         </div>
+                        {nameEditItem === item.id && (
+                          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+                            <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-white/50">Nov naziv:</span>
+                            <input
+                              type="text"
+                              value={nameEditVal}
+                              onChange={(e) => setNameEditVal(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) handleSaveItemName(item.id);
+                              }}
+                              className="min-w-[16rem] flex-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[13px] text-white"
+                            />
+                            <button
+                              disabled={saving}
+                              onClick={() => handleSaveItemName(item.id)}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#4f7a54]/40 bg-[#4f7a54]/15 px-3 py-1 text-[11px] font-semibold text-[#4f7a54] transition-colors hover:bg-[#4f7a54]/25 disabled:opacity-50"
+                            >Shrani</button>
+                            <button
+                              onClick={() => { setNameEditItem(null); setNameEditVal(""); }}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 px-3 py-1 text-[11px] font-medium text-white/60 transition-colors hover:bg-white/5"
+                            >Preklici</button>
+                          </div>
+                        )}
                         {excursionPriceFields(item, "dark")}
                         {lineNote(item, "dark")}
                       </div>

@@ -85,13 +85,24 @@ export function matchExcursionLineBooking<T extends ExcursionLineBooking>(
 ): T | null {
   const itemName = (item.name || "").toLowerCase()
   const itemDay = excursionLineDay(item.eventDate)
-  let candidates = bookings.filter((booking) => (booking.status || "ACTIVE") !== "CANCELLED").filter((booking) => {
-    const name = excursionName(booking.excursionId).trim().toLowerCase()
-    if (!name || !itemName.includes(name)) return false
+  const active = bookings.filter((booking) => (booking.status || "ACTIVE") !== "CANCELLED")
+  const sameDay = (booking: T) => {
     const bookingDay = excursionLineDay(booking.date)
     if (itemDay && bookingDay && itemDay !== bookingDay) return false
     return true
+  }
+  let candidates = active.filter((booking) => {
+    const name = excursionName(booking.excursionId).trim().toLowerCase()
+    if (!name || !itemName.includes(name)) return false
+    return sameDay(booking)
   })
+  // A corrected line name may no longer contain the catalog excursion name.
+  // Fall back to the same day, then pax and price, so Popravi ceno still finds the booking.
+  // Only generated excursion lines (Izlet:/Excursion: … pax) use this fallback, so a
+  // free-typed custom excursion on the same day is not attached to another booking.
+  if (candidates.length === 0 && /^(izlet|excursion):/i.test(item.name || "") && /\bpax\b/i.test(item.name || "")) {
+    candidates = active.filter(sameDay)
+  }
   if (candidates.length > 1) {
     const withPax = candidates.filter((booking) => {
       const pax = Number(booking.pax) || 0
