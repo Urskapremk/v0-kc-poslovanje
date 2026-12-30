@@ -11,6 +11,7 @@ import { unpayFanja } from './fanja-payment'
 import { dilipFullBoatAr, dilipOwesFullBoatPrice, soloPayAr } from '@/lib/dilip-excursion'
 import { ensureAmpangorinaSunset } from '@/lib/ampangorina-sunset'
 import { excursionLineParts, excursionLineTotalAr, matchExcursionLineBooking, type ExcursionLinePartKey } from '@/lib/excursion-line-price'
+import { skipperEntranceAr } from '@/lib/excursion-card-from-bill'
 import { readOverrideAr, supplierAmountAr } from '@/lib/supplier-override'
 import { ensureSupplierOverrideColumns } from '@/lib/supplier-override-columns'
 import { cashAriaryToEurAmount } from '@/lib/cash-payment'
@@ -3168,7 +3169,11 @@ export async function getArchivedExcursions() {
       ? Number(dilipOverride)
       : baseDilipPayment > 0 ? baseDilipPayment + extraGuideAr : 0
     const soloPayment = soloPayAr(excursionName, guidePrice)
-    const entranceTotalAr = Math.round((excType?.entranceFeeAr || 0) * totalPax)
+    const entranceTotalAr = skipperEntranceAr({
+      excursionName,
+      entranceFeeAr: excType?.entranceFeeAr,
+      totalPax,
+    })
     // Kosilo NEPOSREDNO v Ar iz cenika ponudnika (pricePerPersonAr × pax), da se izognemo
     // round-trip zaokroževanju Ar→EUR→Ar (70.000 → 69.984). Rezerva: stara EUR cena × tečaj.
     const lunchCatalog = members.reduce((s, m) => {

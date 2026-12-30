@@ -23,6 +23,7 @@ import { portBoatPriceAr } from "@/lib/port-boat-price";
 import { hideCompletedDepartureFromList } from "@/lib/hidden-departure";
 import { guestBillLineAmount } from "@/lib/guest-bill-amount";
 import { excursionLineParts, excursionLineTotalAr, matchExcursionLineBooking, parseExcursionEur, type ExcursionLinePartKey } from "@/lib/excursion-line-price";
+import { billLineForExcursionBooking, excursionCardDate, excursionTitleFromBillName, skipperEntranceAr } from "@/lib/excursion-card-from-bill";
 import { LineNoteControl } from "@/components/line-note-control";
 import { shownLineNote, type PendingLineNote } from "@/lib/line-note";
 import { capturePaymentListPlace, restorePaymentListPlace, type PaymentListPlace } from "@/lib/payment-list-place";
@@ -10026,21 +10027,37 @@ function GuestCard() {
   const todayDate = new Date();
   todayDate.setHours(0, 0, 0, 0);
   
+  const excursionNameOf = (id: string) =>
+    data?.excursions?.find((e: { id: string; name: string }) => e.id === id)?.name || 'Izlet';
   const rawExcursionItems = reservations
     .filter(r => r.status !== "CHECKED_OUT")
     .flatMap(r => {
       // Cancelled excursions (converted to credit) drop out of the operational list.
-      return (r.excursions || []).filter(exc => exc.status !== 'CANCELLED').map(exc => ({
-        reservation: r,
-        excursion: exc,
-        excursionName: data?.excursions?.find((e: { id: string; name: string }) => e.id === exc.excursionId)?.name || 'Izlet',
-        isOrdered: !!exc.dilipOrderedAt
-      }));
+      const bookings = (r.excursions || []).filter(exc => exc.status !== 'CANCELLED');
+      return bookings.map(exc => {
+        const excursionName = excursionNameOf(exc.excursionId);
+        // The card is built from the booking. Name and date corrections live on the bill line.
+        const bill = billLineForExcursionBooking(
+          r.orderItems,
+          exc,
+          bookings,
+          excursionNameOf,
+          data?.exchangeRate || DEFAULT_RATE,
+        );
+        return {
+          reservation: r,
+          excursion: exc,
+          excursionName,
+          cardTitle: excursionTitleFromBillName(bill?.name, excursionName),
+          cardDate: excursionCardDate(bill?.eventDate, exc.date),
+          isOrdered: !!exc.dilipOrderedAt
+        };
+      });
     })
     .filter(item => {
       // Hide excursions only after the date has passed (next day)
-      if (!item.excursion.date) return true;
-      const excDate = new Date(item.excursion.date);
+      if (!item.cardDate) return true;
+      const excDate = new Date(item.cardDate);
       excDate.setHours(0, 0, 0, 0);
       return excDate >= todayDate;
     });
@@ -10070,8 +10087,8 @@ function GuestCard() {
     })),
   ]
     .sort((a, b) => {
-      const dateA = a.excursion.date || a.reservation.arrival;
-      const dateB = b.excursion.date || b.reservation.arrival;
+      const dateA = a.cardDate || a.excursion.date || a.reservation.arrival;
+      const dateB = b.cardDate || b.excursion.date || b.reservation.arrival;
       return new Date(dateA).getTime() - new Date(dateB).getTime();
     });
   
@@ -10650,8 +10667,13 @@ function GuestCard() {
                     refresh();
                   };
                   const dilipPayLabel = dilipPaysFullBoat ? 'Dilipu (čoln)' : 'Dilipu (čoln + vodič)';
-                  // Vstopnina (skiper jo plača na licu mesta) = vstopnina/os × SKUPNO število oseb
-                  const entranceTotalAr = Math.round((excType?.entranceFeeAr || 0) * totalPax);
+                  // Vstopnina (skiper jo plača na licu mesta) = vstopnina/os × SKUPNO število oseb.
+                  // Ampangorina Maki park nima vstopnine, zato vrstica na tej kartici odpade.
+                  const entranceTotalAr = skipperEntranceAr({
+                    excursionName: item.excursionName,
+                    entranceFeeAr: excType?.entranceFeeAr,
+                    totalPax,
+                  });
                   // Dodatna vstopnina (npr. Maki park), vpisana na posamezni booking (znesek v Ar za celo rezervacijo)
                   const extraEntranceAr = members.reduce((sum, m) => sum + (Number(m.excursion.extraEntranceAr) || 0), 0);
                   const extraEntranceLabel = members.map(m => m.excursion.extraEntranceLabel).find(l => l && l.trim()) || 'Dodatna vstopnina';
@@ -10707,11 +10729,11 @@ function GuestCard() {
                               <span className="text-[#b0761a] text-xs">⚠</span>
                             )}
                             <span className="text-[#8f6d3a] text-sm font-medium">
-                              {exc.date ? new Date(exc.date).toLocaleDateString('sl-SI', { day: 'numeric', month: 'short' }) : 'Ni datuma'}
+                              {item.cardDate ? new Date(item.cardDate).toLocaleDateString('sl-SI', { day: 'numeric', month: 'short' }) : 'Ni datuma'}
                             </span>
                           </div>
                           <p className="text-[#4f7a54] text-xs font-medium truncate">
-                            {item.excursionName}
+                            {item.cardTitle || item.excursionName}
                             {isGroup && <span className="ml-1 px-1.5 py-0.5 rounded bg-[#3f6b7d]/15 text-[#3f6b7d] text-[9px] align-middle">SKUPINA</span>}
                           </p>
                           {isGroup ? (
@@ -10842,12 +10864,14 @@ function GuestCard() {
                                 }}
                               />
                             </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] text-[#2b2622]/55">Skiperju za vstopnino ({totalPax} os)</span>
-                              <span className="text-[11px] font-semibold text-[#a8543a] whitespace-nowrap">
-                                {isFanjaExcursion ? '—' : (entranceTotalAr > 0 ? ar(entranceTotalAr) : '—')}
-                              </span>
-                            </div>
+                            {entranceTotalAr > 0 && (
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] text-[#2b2622]/55">Skiperju za vstopnino ({totalPax} os)</span>
+                                <span className="text-[11px] font-semibold text-[#a8543a] whitespace-nowrap">
+                                  {isFanjaExcursion ? '—' : ar(entranceTotalAr)}
+                                </span>
+                              </div>
+                            )}
                             {(excursionTaxiId || excursionTaxiOverride != null) && (
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between gap-2">

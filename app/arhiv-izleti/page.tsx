@@ -436,10 +436,12 @@ export default function ArhivIzletiPage() {
                               <span className="text-[10px] text-white/50">Vodiču za kosilo</span>
                               <span className="text-[11px] font-semibold text-[#e0a561] whitespace-nowrap">{e.lunchManual || e.lunchTotal > 0 ? ar(e.lunchTotal) : '—'}</span>
                             </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] text-white/50">Skiperju za vstopnino ({e.totalPax} os)</span>
-                              <span className="text-[11px] font-semibold text-[#d99175] whitespace-nowrap">{e.isFanja ? '—' : (e.entranceTotalAr > 0 ? ar(e.entranceTotalAr) : '—')}</span>
-                            </div>
+                            {e.entranceTotalAr > 0 && (
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] text-white/50">Skiperju za vstopnino ({e.totalPax} os)</span>
+                                <span className="text-[11px] font-semibold text-[#d99175] whitespace-nowrap">{e.isFanja ? '—' : ar(e.entranceTotalAr)}</span>
+                              </div>
+                            )}
                           </div>
                           {/* Fanja payment panel (edit/cancel) — only for Fanja excursions with an amount */}
                           {e.isFanja && e.fanjaPayment > 0 ? (
