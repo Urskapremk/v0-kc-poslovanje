@@ -3,6 +3,7 @@ import { describe, it } from "node:test"
 import {
   employedHousekeepingEntries,
   housekeepersForMonth,
+  housekeepingDay,
   housekeepingMonth,
 } from "./housekeeping.ts"
 
@@ -31,5 +32,48 @@ describe("housekeepers on a new month", () => {
     assert.equal(kept.some((entry) => entry.staffName === "Mela" && entry.date >= "2026-10-06"), false)
     assert.equal(kept.some((entry) => entry.staffName === "Mela" && entry.date === "2026-10-05"), true)
     assert.equal(kept.some((entry) => entry.staffName === "Eniki"), true)
+  })
+})
+
+describe("January 2027 Eniki works New Year's Day", () => {
+  it("puts Eniki on the morning of 1 January 2027", () => {
+    assert.deepEqual(housekeepingDay("2027-01-01"), {
+      Eniki: "MORNING",
+      Felicia: "AFTERNOON",
+      Christaline: "MORNING",
+    })
+  })
+
+  it("moves Eniki's January days off one day later and keeps coverage", () => {
+    assert.equal(housekeepingDay("2027-01-02").Eniki, "OFF")
+    assert.equal(housekeepingDay("2027-01-02").Felicia, "AFTERNOON")
+    assert.equal(housekeepingDay("2027-01-02").Christaline, "MORNING")
+    assert.equal(housekeepingDay("2027-01-08").Eniki, "AFTERNOON")
+    assert.equal(housekeepingDay("2027-01-08").Felicia, "MORNING")
+    assert.equal(housekeepingDay("2027-01-09").Eniki, "OFF")
+    assert.equal(housekeepingDay("2027-01-09").Felicia, "AFTERNOON")
+    assert.equal(housekeepingDay("2027-01-09").Christaline, "MORNING")
+    for (let d = 1; d <= 31; d++) {
+      const date = `2027-01-${String(d).padStart(2, "0")}`
+      const plan = housekeepingDay(date)
+      const shifts = Object.values(plan)
+      assert.equal(shifts.includes("MORNING"), true, date)
+      assert.equal(shifts.includes("AFTERNOON"), true, date)
+      assert.equal("Mela" in plan, false, date)
+    }
+    const offs = { Eniki: 0, Felicia: 0, Christaline: 0 }
+    for (let d = 1; d <= 31; d++) {
+      const plan = housekeepingDay(`2027-01-${String(d).padStart(2, "0")}`)
+      for (const name of ["Eniki", "Felicia", "Christaline"] as const) {
+        if (plan[name] === "OFF") offs[name] += 1
+      }
+    }
+    assert.deepEqual(offs, { Eniki: 5, Felicia: 4, Christaline: 4 })
+  })
+
+  it("leaves February 2027 and December 2026 on the usual first-day off", () => {
+    assert.equal(housekeepingDay("2027-02-01").Eniki, "OFF")
+    assert.equal(housekeepingDay("2026-12-01").Eniki, "OFF")
+    assert.equal(housekeepingDay("2026-01-01").Eniki, "OFF")
   })
 })
