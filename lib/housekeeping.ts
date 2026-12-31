@@ -40,6 +40,9 @@ export interface ScheduleEntry {
 export const HOUSEKEEPING_NEW_FROM = '2026-10-06'
 // Christaline works through 7 Jan 2027. From this day she is gone.
 export const CHRISTALINE_LEFT_FROM = '2027-01-08'
+// From 7 Jan 2027 through 28 Feb 2027 two housekeepers work mornings only.
+export const HOUSEKEEPING_MORNING_ONLY_FROM = '2027-01-07'
+export const HOUSEKEEPING_MORNING_ONLY_TO = '2027-02-28'
 
 export function housekeepingHours(date: string): number {
   return date >= HOUSEKEEPING_NEW_FROM ? 6 : 6.5
@@ -83,7 +86,8 @@ export type HousekeepingDay = Record<string, Shift>
 // afternoon worker is off, the other main takes the afternoon and Christaline
 // stays alone in the morning.
 // January 2027: Eniki works the first 6 days, then is off on the 7th.
-// Christaline works through 7 Jan 2027. After that Eniki and Felicia cover
+// Christaline works through 7 Jan 2027. From 7 Jan through 28 Feb two
+// housekeepers work mornings only. After that Eniki and Felicia cover
 // morning and afternoon.
 export function housekeepingDay(date: string): HousekeepingDay {
   const day = Number(date.slice(8, 10))
@@ -92,15 +96,22 @@ export function housekeepingDay(date: string): HousekeepingDay {
   const weekIndex = Math.floor(dayIndex / 7)
   const enikiMorning = weekIndex % 2 === 0
   if (date < HOUSEKEEPING_NEW_FROM) return housekeepingDayWithMela(pos, enikiMorning)
-  if (date >= '2027-01-01' && date <= '2027-01-07') return housekeepingJanuary2027FirstWeek(day)
+  if (date >= '2027-01-01' && date <= '2027-01-06') return housekeepingJanuary2027FirstWeek(day)
+  if (date >= HOUSEKEEPING_MORNING_ONLY_FROM && date <= HOUSEKEEPING_MORNING_ONLY_TO) {
+    return housekeepingMorningOnly(date)
+  }
   if (date >= CHRISTALINE_LEFT_FROM) return housekeepingDayTwo(enikiMorning)
   return housekeepingDayThree(pos, enikiMorning)
 }
 
 function housekeepingJanuary2027FirstWeek(day: number): HousekeepingDay {
   if (day === 4) return { Eniki: 'AFTERNOON', Felicia: 'OFF', Christaline: 'MORNING' }
-  if (day === 7) return { Eniki: 'OFF', Felicia: 'AFTERNOON', Christaline: 'MORNING' }
   return { Eniki: 'MORNING', Felicia: 'AFTERNOON', Christaline: 'MORNING' }
+}
+
+function housekeepingMorningOnly(date: string): HousekeepingDay {
+  if (date === '2027-01-07') return { Eniki: 'OFF', Felicia: 'MORNING', Christaline: 'MORNING' }
+  return { Eniki: 'MORNING', Felicia: 'MORNING' }
 }
 
 function housekeepingDayTwo(enikiMorning: boolean): HousekeepingDay {
