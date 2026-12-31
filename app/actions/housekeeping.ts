@@ -2,9 +2,10 @@
 
 import { db } from '@/lib/db'
 import { housekeepingSchedule, reservations } from '@/lib/db/schema'
-import { and, gte, lte, eq, ne } from 'drizzle-orm'
+import { and, gte, lte, eq, ne, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
-import { housekeepingMonth, type Shift, type ScheduleEntry, type GuestStay } from '@/lib/housekeeping'
+import { employedHousekeepingEntries, housekeepingMonth, HOUSEKEEPERS, type Shift, type ScheduleEntry, type GuestStay } from '@/lib/housekeeping'
+import { employedOn, endDatesFor } from '@/lib/employment'
 import { bungalowKey, bungalowKeys } from '@/lib/bungalow'
 
 // Format a Date to YYYY-MM-DD without timezone shifts
@@ -132,16 +133,26 @@ export async function generateHousekeepingSchedule(year: number, month: number):
     .delete(housekeepingSchedule)
     .where(and(gte(housekeepingSchedule.date, start), lte(housekeepingSchedule.date, end)))
 
-  const entries = housekeepingMonth(year, month)
-
-  await db.insert(housekeepingSchedule).values(
-    entries.map((e) => ({
-      id: `hk-${e.date}-${e.staffName}-${Math.random().toString(36).slice(2, 8)}`,
-      date: e.date,
-      staffName: e.staffName,
-      shift: e.shift,
-    }))
+  const staffRows = await db.execute(sql`SELECT "staffName", "endDate" FROM staff_members`)
+  const ends = endDatesFor(
+    HOUSEKEEPERS,
+    staffRows.rows.map((row) => ({
+      staffName: String(row.staffName ?? ''),
+      endDate: row.endDate == null ? null : String(row.endDate).slice(0, 10),
+    })),
   )
+  const entries = employedHousekeepingEntries(housekeepingMonth(year, month), ends, employedOn)
+
+  if (entries.length > 0) {
+    await db.insert(housekeepingSchedule).values(
+      entries.map((e) => ({
+        id: `hk-${e.date}-${e.staffName}-${Math.random().toString(36).slice(2, 8)}`,
+        date: e.date,
+        staffName: e.staffName,
+        shift: e.shift,
+      }))
+    )
+  }
 
   revalidatePath('/statistika')
 

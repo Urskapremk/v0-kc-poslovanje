@@ -138,3 +138,26 @@ export function housekeepingMonth(year: number, month: number): { date: string; 
   }
   return entries
 }
+
+// Who the rota itself places on at least one day of the month.
+// Mela stays on months through 5 Oct 2026. From January 2027 she is absent
+// even before staff end dates have loaded.
+export function housekeepersForMonth(year: number, month: number): string[] {
+  const lastDay = new Date(year, month, 0).getDate()
+  const names = new Set<string>()
+  for (let d = 1; d <= lastDay; d++) {
+    const date = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    for (const staffName of Object.keys(housekeepingDay(date))) names.add(staffName)
+  }
+  return HOUSEKEEPERS.filter((name) => names.has(name))
+}
+
+// Drop anyone whose staff end date has already arrived. Used when a new month
+// is written, so a former housekeeper is not placed on that month.
+export function employedHousekeepingEntries<T extends { date: string; staffName: string }>(
+  entries: T[],
+  endByName: Record<string, string>,
+  employedOn: (endDate: string | undefined, date: string) => boolean,
+): T[] {
+  return entries.filter((entry) => employedOn(endByName[entry.staffName], entry.date))
+}

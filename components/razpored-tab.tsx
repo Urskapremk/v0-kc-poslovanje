@@ -8,7 +8,7 @@ import {
   generateHousekeepingSchedule,
   setHousekeepingShift,
 } from '@/app/actions/housekeeping'
-import { HOUSEKEEPERS, HOUSEKEEPING_NEW_FROM, housekeepingHours, housekeepingLabels, type Shift } from '@/lib/housekeeping'
+import { HOUSEKEEPERS, HOUSEKEEPING_NEW_FROM, housekeepersForMonth, housekeepingHours, housekeepingLabels, type Shift } from '@/lib/housekeeping'
 import { getLeaveRequests } from '@/app/actions/leave'
 import { getAllStaffMembers } from '@/app/actions/statistics'
 import { employedOn, endDatesFor, keptInMonth } from '@/lib/employment'
@@ -117,8 +117,9 @@ export default function RazporedTab({
   }, [schedule, selectedStaff, todayDay])
 
   const { data: staffMembers } = useSWR('all-staff-members', getAllStaffMembers)
+  const monthHousekeepers = housekeepersForMonth(year, month)
   const endByName = endDatesFor(HOUSEKEEPERS, staffMembers ?? [])
-  const roster = keptInMonth(HOUSEKEEPERS, endByName, year, month)
+  const roster = keptInMonth(monthHousekeepers, endByName, year, month)
   const { data: leaves } = useSWR(['leave', 'housekeeper'], () => getLeaveRequests('housekeeper'))
   const leaveByStaff: Record<string, ReturnType<typeof leaveDaysForStaff>> = {}
   for (const name of HOUSEKEEPERS) leaveByStaff[name] = leaveDaysForStaff(leaves ?? [], name, year, month)
