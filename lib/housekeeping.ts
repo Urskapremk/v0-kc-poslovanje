@@ -107,7 +107,8 @@ export function housekeepingDay(date: string): HousekeepingDay {
 
 function housekeepingJanuary2027(day: number): HousekeepingDay {
   if (day <= 6) {
-    if (day === 4) return { Eniki: 'AFTERNOON', Felicia: 'OFF', Christaline: 'MORNING' }
+    // 4 Jan 2027: Felicia works the afternoon as an exception and is not off.
+    if (day === 4) return { Eniki: 'AFTERNOON', Felicia: 'AFTERNOON', Christaline: 'MORNING' }
     return { Eniki: 'MORNING', Felicia: 'AFTERNOON', Christaline: 'MORNING' }
   }
   // 7 Jan: Eniki is off after the first 6 days. Christaline is off after 6
