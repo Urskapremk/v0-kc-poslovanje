@@ -38,6 +38,8 @@ export interface ScheduleEntry {
 
 // From this day Mela has left. Three housekeepers, new hours.
 export const HOUSEKEEPING_NEW_FROM = '2026-10-06'
+// Christaline works through 7 Jan 2027. From this day she is gone.
+export const CHRISTALINE_LEFT_FROM = '2027-01-08'
 
 export function housekeepingHours(date: string): number {
   return date >= HOUSEKEEPING_NEW_FROM ? 6 : 6.5
@@ -80,7 +82,9 @@ export type HousekeepingDay = Record<string, Shift>
 // the 1st of the month. Each works 6 days and is off on the 7th. If the
 // afternoon worker is off, the other main takes the afternoon and Christaline
 // stays alone in the morning.
-// January 2027: Eniki works New Year's Day, so her day off moves one day later.
+// January 2027: Eniki works the first 6 days, then is off on the 7th.
+// Christaline works through 7 Jan 2027. After that Eniki and Felicia cover
+// morning and afternoon.
 export function housekeepingDay(date: string): HousekeepingDay {
   const day = Number(date.slice(8, 10))
   const dayIndex = day - 1
@@ -88,8 +92,22 @@ export function housekeepingDay(date: string): HousekeepingDay {
   const weekIndex = Math.floor(dayIndex / 7)
   const enikiMorning = weekIndex % 2 === 0
   if (date < HOUSEKEEPING_NEW_FROM) return housekeepingDayWithMela(pos, enikiMorning)
-  const enikiOffPos = date >= '2027-01-01' && date <= '2027-01-31' ? 1 : 0
-  return housekeepingDayThree(pos, enikiMorning, enikiOffPos)
+  if (date >= '2027-01-01' && date <= '2027-01-07') return housekeepingJanuary2027FirstWeek(day)
+  if (date >= CHRISTALINE_LEFT_FROM) return housekeepingDayTwo(enikiMorning)
+  return housekeepingDayThree(pos, enikiMorning)
+}
+
+function housekeepingJanuary2027FirstWeek(day: number): HousekeepingDay {
+  if (day === 4) return { Eniki: 'AFTERNOON', Felicia: 'OFF', Christaline: 'MORNING' }
+  if (day === 7) return { Eniki: 'OFF', Felicia: 'AFTERNOON', Christaline: 'MORNING' }
+  return { Eniki: 'MORNING', Felicia: 'AFTERNOON', Christaline: 'MORNING' }
+}
+
+function housekeepingDayTwo(enikiMorning: boolean): HousekeepingDay {
+  return {
+    Eniki: enikiMorning ? 'MORNING' : 'AFTERNOON',
+    Felicia: enikiMorning ? 'AFTERNOON' : 'MORNING',
+  }
 }
 
 function housekeepingDayWithMela(pos: number, enikiMorning: boolean): HousekeepingDay {
@@ -108,10 +126,10 @@ function housekeepingDayWithMela(pos: number, enikiMorning: boolean): Housekeepi
   return plan
 }
 
-function housekeepingDayThree(pos: number, enikiMorning: boolean, enikiOffPos = 0): HousekeepingDay {
+function housekeepingDayThree(pos: number, enikiMorning: boolean): HousekeepingDay {
   const morningMain = enikiMorning ? 'Eniki' : 'Felicia'
   const afternoonMain = enikiMorning ? 'Felicia' : 'Eniki'
-  const off = pos === enikiOffPos ? 'Eniki' : pos === 3 ? 'Felicia' : pos === 6 ? 'Christaline' : null
+  const off = pos === 0 ? 'Eniki' : pos === 3 ? 'Felicia' : pos === 6 ? 'Christaline' : null
   const plan: HousekeepingDay = { Eniki: 'OFF', Felicia: 'OFF', Christaline: 'OFF' }
   if (off === 'Christaline') {
     plan[morningMain] = 'MORNING'
@@ -143,7 +161,8 @@ export function housekeepingMonth(year: number, month: number): { date: string; 
 
 // Who the rota itself places on at least one day of the month.
 // Mela stays on months through 5 Oct 2026. From January 2027 she is absent
-// even before staff end dates have loaded.
+// even before staff end dates have loaded. Christaline stays on January 2027
+// because she still worked the 1st to the 7th.
 export function housekeepersForMonth(year: number, month: number): string[] {
   const lastDay = new Date(year, month, 0).getDate()
   const names = new Set<string>()
