@@ -547,10 +547,23 @@ export function generateBarSchedule(year: number, month: number): BarDay[] {
   return days
 }
 
+// January 2027 days off for the three who stay. Each works 6 days and is
+// off on the 7th, continuing the usual cycle from December. Off days are
+// staggered so at least two of them work every January day.
+export const BAR_JANUARY_2027_OFF: Record<string, readonly number[]> = {
+  Sandia: [2, 9, 16, 23, 30],
+  Walas: [3, 10, 17, 24, 31],
+  'Brigida Aoulati': [5, 12, 19, 26],
+}
+
+function january2027Off(name: string, day: number): boolean {
+  return (BAR_JANUARY_2027_OFF[name] ?? []).includes(day)
+}
+
 // Overlay the January 2027 bar order on the usual rota.
 // 1–6 January stay as generated. From 7 January through 31 January,
-// Sandia, Walas and Brigida work mornings only. Flavi works the morning
-// of 7 January, then she is off. From 8 January she does not work.
+// Sandia, Walas and Brigida work mornings only, with 6 work days and
+// the 7th day off. Flavi works the morning of 7 January, then she is off.
 function applyBarJanuary2027(days: BarDay[]): BarDay[] {
   return days.map((day) => {
     if (day.date < BAR_JAN_MORNING_ONLY_FROM) {
@@ -558,11 +571,12 @@ function applyBarJanuary2027(days: BarDay[]): BarDay[] {
       return day
     }
     if (day.date > BAR_JAN_MORNING_ONLY_TO) return withoutFlavi(day)
+    const dayNum = Number(day.date.slice(8, 10))
     const assignments: Record<string, BarShift> = { ...day.assignments }
     for (const name of Object.keys(assignments)) assignments[name] = 'OFF'
-    assignments.Sandia = 'MORNING'
-    assignments.Walas = 'MORNING'
-    assignments['Brigida Aoulati'] = 'MORNING'
+    assignments.Sandia = january2027Off('Sandia', dayNum) ? 'OFF' : 'MORNING'
+    assignments.Walas = january2027Off('Walas', dayNum) ? 'OFF' : 'MORNING'
+    assignments['Brigida Aoulati'] = january2027Off('Brigida Aoulati', dayNum) ? 'OFF' : 'MORNING'
     assignments['Flavienne Winjisna'] = day.date === FLAVI_LAST_DAY ? 'MORNING' : 'OFF'
     return { date: day.date, assignments }
   })

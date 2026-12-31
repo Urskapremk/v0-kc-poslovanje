@@ -339,7 +339,7 @@ export default function BarTab({
         <span>
           Razpored se samodejno izračuna: 3 izmene (jutro 6-12:30, opoldne 11-17, večer 15:30-22).
           Od 8. oktobra 2026 Alex ne dela več. Kjer so zvečer tri osebe, gre ena študentka opoldne, izmenično.
-          {year === 2027 && month === 1 ? ' Od 7. do 31. januarja 2027 bar dela samo dopoldan 7-13. Flavi dela do 7. januarja.' : ''}
+          {year === 2027 && month === 1 ? ' Od 7. do 31. januarja 2027 bar dela samo dopoldan 7-13. Sandia, Walas in Brigida delajo 6 dni in so 7. dan prosti. Flavi dela do 7. januarja.' : ''}
         </span>
       </div>
       )}
