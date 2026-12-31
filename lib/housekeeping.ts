@@ -87,7 +87,8 @@ export type HousekeepingDay = Record<string, Shift>
 // stays alone in the morning.
 // January 2027: Eniki works the first 6 days, then is off on the 7th.
 // Christaline works through 7 Jan 2027. From 7 Jan through 28 Feb two
-// housekeepers work mornings only. After that Eniki and Felicia cover
+// housekeepers work mornings only. In January each housekeeper works 6
+// days and is off on the 7th. After February Eniki and Felicia cover
 // morning and afternoon.
 export function housekeepingDay(date: string): HousekeepingDay {
   const day = Number(date.slice(8, 10))
@@ -96,21 +97,29 @@ export function housekeepingDay(date: string): HousekeepingDay {
   const weekIndex = Math.floor(dayIndex / 7)
   const enikiMorning = weekIndex % 2 === 0
   if (date < HOUSEKEEPING_NEW_FROM) return housekeepingDayWithMela(pos, enikiMorning)
-  if (date >= '2027-01-01' && date <= '2027-01-06') return housekeepingJanuary2027FirstWeek(day)
+  if (date >= '2027-01-01' && date <= '2027-01-31') return housekeepingJanuary2027(day)
   if (date >= HOUSEKEEPING_MORNING_ONLY_FROM && date <= HOUSEKEEPING_MORNING_ONLY_TO) {
-    return housekeepingMorningOnly(date)
+    return housekeepingMorningOnly()
   }
   if (date >= CHRISTALINE_LEFT_FROM) return housekeepingDayTwo(enikiMorning)
   return housekeepingDayThree(pos, enikiMorning)
 }
 
-function housekeepingJanuary2027FirstWeek(day: number): HousekeepingDay {
-  if (day === 4) return { Eniki: 'AFTERNOON', Felicia: 'OFF', Christaline: 'MORNING' }
-  return { Eniki: 'MORNING', Felicia: 'AFTERNOON', Christaline: 'MORNING' }
+function housekeepingJanuary2027(day: number): HousekeepingDay {
+  if (day <= 6) {
+    if (day === 4) return { Eniki: 'AFTERNOON', Felicia: 'OFF', Christaline: 'MORNING' }
+    return { Eniki: 'MORNING', Felicia: 'AFTERNOON', Christaline: 'MORNING' }
+  }
+  // 7 Jan: Eniki is off after the first 6 days. Christaline is off after 6
+  // January work days, and Felicia still covers the morning.
+  if (day === 7) return { Eniki: 'OFF', Felicia: 'MORNING', Christaline: 'OFF' }
+  const plan: HousekeepingDay = { Eniki: 'MORNING', Felicia: 'MORNING' }
+  if (day === 14 || day === 21 || day === 28) plan.Eniki = 'OFF'
+  if (day === 11 || day === 18 || day === 25) plan.Felicia = 'OFF'
+  return plan
 }
 
-function housekeepingMorningOnly(date: string): HousekeepingDay {
-  if (date === '2027-01-07') return { Eniki: 'OFF', Felicia: 'MORNING', Christaline: 'MORNING' }
+function housekeepingMorningOnly(): HousekeepingDay {
   return { Eniki: 'MORNING', Felicia: 'MORNING' }
 }
 
