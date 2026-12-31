@@ -29,6 +29,25 @@ export const BAR_STUDENTS = ['Flavienne Winjisna', 'Brigida Aoulati', 'Maria Fra
 // Sandia/Walas vedno. Jonny le do vkljucno avgusta 2026 (potem odsel). Justin
 // nikoli (kuhinjski student, po pomoti dodan v bar). Barski študenti od
 // septembra 2026 naprej (glej usesSepPattern / BAR_STUDENTS).
+// Flavi works through 7 Jan 2027. From the next day she is gone.
+export const FLAVI_LAST_DAY = '2027-01-07'
+export const FLAVI_LEFT_FROM = '2027-01-08'
+// From 7 Jan 2027 through 31 Jan 2027 the bar works mornings only, 7-13.
+export const BAR_JAN_MORNING_ONLY_FROM = '2027-01-07'
+export const BAR_JAN_MORNING_ONLY_TO = '2027-01-31'
+
+export function isBarJanuaryMorningOnly(date: string): boolean {
+  return date >= BAR_JAN_MORNING_ONLY_FROM && date <= BAR_JAN_MORNING_ONLY_TO
+}
+
+// Flavi stays visible through 7 Jan 2027. From 8 Jan she is gone, even if
+// the staff card has no exit date yet.
+export function barStaffOnDuty(name: string, endDate: string | null | undefined, date: string): boolean {
+  if (name === 'Flavienne Winjisna' && date >= FLAVI_LEFT_FROM) return false
+  if (!endDate) return true
+  return date < endDate.slice(0, 10)
+}
+
 export function getActiveBarStaff(year: number, month: number): string[] {
   const fransiaActive = year < 2026 || (year === 2026 && month <= 9)
   // Alex je v oktobru 2026 še na seznamu (do 7. 10. dela, od datuma izstopa ga
@@ -41,7 +60,13 @@ export function getActiveBarStaff(year: number, month: number): string[] {
   const jonnyActive = year < 2026 || (year === 2026 && month <= 8)
   const withJonny = jonnyActive ? [...core, 'Jonny'] : core
   const students = year > 2026 || (year === 2026 && month >= 9) ? [...BAR_STUDENTS] : []
-  return [...withJonny, ...students]
+  // Flavi stays on the January 2027 roster so 1–7 January history remains.
+  // From February 2027 she is off the bar rota.
+  const withoutFlavi = year > 2027 || (year === 2027 && month >= 2)
+  const visibleStudents = withoutFlavi
+    ? students.filter((name) => name !== 'Flavienne Winjisna')
+    : students
+  return [...withJonny, ...visibleStudents]
 }
 
 export type BarShift = 'MORNING' | 'MIDDAY' | 'EVENING' | 'OFF'
@@ -60,6 +85,16 @@ export const SHIFT_LABELS_FR: Record<BarShift, string> = {
   OFF: 'Repos',
 }
 
+export function barShiftLabel(shift: BarShift, date: string): string {
+  if (isBarJanuaryMorningOnly(date) && shift === 'MORNING') return 'Jutro 7-13'
+  return SHIFT_LABELS[shift]
+}
+
+export function barShiftLabelFr(shift: BarShift, date: string): string {
+  if (isBarJanuaryMorningOnly(date) && shift === 'MORNING') return 'Matin 7h-13h'
+  return SHIFT_LABELS_FR[shift]
+}
+
 // Hours credited per shift (base: all shifts are 6 hours). Od septembra 2026
 // jutranja (6-12:30) in večerna (15:30-22) smena trajata 6,5 ure — glej
 // shiftHoursFor. Opoldne (11-17) ostane 6 ur.
@@ -75,6 +110,8 @@ export const SHIFT_HOURS: Record<BarShift, number> = {
 // vse smene 6 ur. Opoldne je vedno 6 ur.
 export function shiftHoursFor(shift: BarShift, dateStr: string): number {
   if (shift === 'OFF') return 0
+  // 7-13 is a 6-hour morning.
+  if (isBarJanuaryMorningOnly(dateStr) && shift === 'MORNING') return 6
   const [y, m] = dateStr.split('-').map(Number)
   const sepPlus = y > 2026 || (y === 2026 && m >= 9)
   if (sepPlus && (shift === 'MORNING' || shift === 'EVENING')) return 6.5
@@ -445,7 +482,7 @@ function studentBalanceBefore(year: number, month: number): StudentBalance {
   let y = 2026
   let m = 10
   while (y < year || m < month) {
-    for (const day of generateBarSchedule(y, m)) {
+    for (const day of buildBarSchedule(y, m)) {
       if (day.date <= ALEX_ROTA_ENDS) continue
       for (const name of BAR_STUDENTS) noteStudentShift(counts, name, day.assignments[name] || 'OFF')
     }
@@ -467,7 +504,7 @@ function alexExitTurnsBefore(year: number, month: number): number {
     let y = 2026
     let m = 10
     while (y < year || m < month) {
-      for (const day of generateBarSchedule(y, m)) {
+      for (const day of buildBarSchedule(y, m)) {
         if (day.date <= ALEX_ROTA_ENDS) continue
         if (eveningNeedsStudentMove(eveningNames(day.assignments))) turns += 1
       }
@@ -505,9 +542,39 @@ export function generateBarSchedule(year: number, month: number): BarDay[] {
     const hit = barMonthCache.get(cacheKey)
     if (hit) return hit
   }
-  const days = buildBarSchedule(year, month)
+  const days = applyBarJanuary2027(buildBarSchedule(year, month))
   if (alexExitEnabled) barMonthCache.set(cacheKey, days)
   return days
+}
+
+// Overlay the January 2027 bar order on the usual rota.
+// 1–6 January stay as generated. From 7 January through 31 January,
+// Sandia, Walas and Brigida work mornings only. Flavi works the morning
+// of 7 January, then she is off. From 8 January she does not work.
+function applyBarJanuary2027(days: BarDay[]): BarDay[] {
+  return days.map((day) => {
+    if (day.date < BAR_JAN_MORNING_ONLY_FROM) {
+      if (day.date >= FLAVI_LEFT_FROM) return withoutFlavi(day)
+      return day
+    }
+    if (day.date > BAR_JAN_MORNING_ONLY_TO) return withoutFlavi(day)
+    const assignments: Record<string, BarShift> = { ...day.assignments }
+    for (const name of Object.keys(assignments)) assignments[name] = 'OFF'
+    assignments.Sandia = 'MORNING'
+    assignments.Walas = 'MORNING'
+    assignments['Brigida Aoulati'] = 'MORNING'
+    assignments['Flavienne Winjisna'] = day.date === FLAVI_LAST_DAY ? 'MORNING' : 'OFF'
+    return { date: day.date, assignments }
+  })
+}
+
+function withoutFlavi(day: BarDay): BarDay {
+  if (day.date < FLAVI_LEFT_FROM) return day
+  if (day.assignments['Flavienne Winjisna'] === undefined) return day
+  return {
+    ...day,
+    assignments: { ...day.assignments, 'Flavienne Winjisna': 'OFF' },
+  }
 }
 
 function buildBarSchedule(year: number, month: number): BarDay[] {

@@ -5,13 +5,13 @@ import useSWR from 'swr'
 import { Calendar, Printer, Info, FileText, Coffee, Sun, Moon, X, ChevronDown } from 'lucide-react'
 import {
   getActiveBarStaff,
-  SHIFT_LABELS,
-  SHIFT_LABELS_FR,
-  SHIFT_HOURS,
   generateBarSchedule,
   computeBarStats,
   barDayHours,
   barExtrasFor,
+  barShiftLabel,
+  barShiftLabelFr,
+  barStaffOnDuty,
   type BarShift,
 } from '@/lib/bar'
 import { getLeaveRequests } from '@/app/actions/leave'
@@ -21,7 +21,7 @@ import { getHolidayName, isSunday } from '@/lib/holidays'
 import { summarizeMonthHours, type HoursBreakdown } from '@/lib/work-hours'
 import { HoursBreakdownLines } from '@/components/hours-breakdown-lines'
 import { themeFor, PILL, type SchedulePill } from '@/lib/schedule-theme'
-import { employedOn, endDatesFor, keptInMonth } from '@/lib/employment'
+import { endDatesFor, keptInMonth } from '@/lib/employment'
 import { defaultPrintFrom, printAfterDialog, printStartDay, printWithClass } from '@/lib/print-from'
 import { PrintFromDialog } from '@/components/print-from-dialog'
 
@@ -130,7 +130,7 @@ export default function BarTab({
     const map: Record<string, HoursBreakdown> = {}
     for (const p of roster) {
       const entries = schedule.map((day, i) => {
-        const away = !employedOn(endByName[p], day.date)
+        const away = !barStaffOnDuty(p, endByName[p], day.date)
         const info = leaveByStaff[p]?.[i + 1]
         return { day: i + 1, hours: away ? 0 : barDayHours(day, p), onLeave: !away && !!info, leaveType: info?.type }
       })
@@ -339,6 +339,7 @@ export default function BarTab({
         <span>
           Razpored se samodejno izračuna: 3 izmene (jutro 6-12:30, opoldne 11-17, večer 15:30-22).
           Od 8. oktobra 2026 Alex ne dela več. Kjer so zvečer tri osebe, gre ena študentka opoldne, izmenično.
+          {year === 2027 && month === 1 ? ' Od 7. do 31. januarja 2027 bar dela samo dopoldan 7-13. Flavi dela do 7. januarja.' : ''}
         </span>
       </div>
       )}
@@ -423,7 +424,7 @@ export default function BarTab({
       <div className={`no-print rounded-2xl border p-3 sm:p-4 overflow-x-auto ${t.card}`}>
         {/* Legend icons carry the shift colour, so they follow the palette too. */}
         <div className={`no-print flex flex-wrap items-center gap-4 mb-3 text-xs ${t.legend}`}>
-          <span className="flex items-center gap-1.5"><Coffee className={`h-3.5 w-3.5 ${readOnly ? 'text-[#8f6d3a]' : 'text-[#c59b5b]'}`} /> Jutro 6-12:30</span>
+          <span className="flex items-center gap-1.5"><Coffee className={`h-3.5 w-3.5 ${readOnly ? 'text-[#8f6d3a]' : 'text-[#c59b5b]'}`} /> {year === 2027 && month === 1 ? 'Jutro 6-12:30 / 7-13' : 'Jutro 6-12:30'}</span>
           <span className="flex items-center gap-1.5"><Sun className={`h-3.5 w-3.5 ${readOnly ? 'text-[#4f7a54]' : 'text-[#9ab39d]'}`} /> Opoldne 11-17</span>
           <span className="flex items-center gap-1.5"><Moon className={`h-3.5 w-3.5 ${readOnly ? 'text-[#3f6b7d]' : 'text-[#9ecbdd]'}`} /> Večer 15:30-22</span>
           <span className={`flex items-center gap-1.5 ${readOnly ? 'text-[#2b2622]/45' : ''}`}><X className={`h-3.5 w-3.5 ${readOnly ? 'text-[#2b2622]/40' : 'text-white/30'}`} /> Prosto</span>
@@ -475,7 +476,7 @@ export default function BarTab({
                     </div>
                   </td>
                   {visibleStaff.map((p) => {
-                    if (!employedOn(endByName[p], day.date)) {
+                    if (!barStaffOnDuty(p, endByName[p], day.date)) {
                       return <td key={p} className="py-1.5 px-2 text-white/25">—</td>
                     }
                     const shift = (day.assignments[p] || 'OFF') as BarShift
@@ -488,13 +489,13 @@ export default function BarTab({
                             title={LEAVE_TYPES[leave.type as LeaveType]?.sl}
                           >
                             <span className="font-semibold">{scheduleLeaveLabel(leave.type)}</span>
-                            <span className="text-[10px] opacity-70">{SHIFT_LABELS[shift]}</span>
+                            <span className="text-[10px] opacity-70">{barShiftLabel(shift, day.date)}</span>
                           </span>
                         ) : (
                           <span className="inline-flex flex-col items-start gap-0.5">
                             <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs ${shiftClasses(shift, pill, t.offText)}`}>
                               <ShiftIcon shift={shift} />
-                              {shift === 'OFF' ? 'Prosto' : SHIFT_LABELS[shift]}
+                              {shift === 'OFF' ? 'Prosto' : barShiftLabel(shift, day.date)}
                             </span>
                             {barExtrasFor(day, p).map((e) => (
                               <span
@@ -529,7 +530,7 @@ export default function BarTab({
             <tr className={`text-xs uppercase tracking-wider ${t.head}`}>
               <th className="text-left py-2 px-2 font-semibold">Dan</th>
               <th className="text-left py-2 px-2 font-semibold">Datum</th>
-              <th className="text-left py-2 px-2 font-semibold"><span className="inline-flex items-center gap-1.5"><Coffee className={`h-3.5 w-3.5 ${readOnly ? 'text-[#8f6d3a]' : 'text-[#c59b5b]'}`} /> Jutro 6-12:30</span></th>
+              <th className="text-left py-2 px-2 font-semibold"><span className="inline-flex items-center gap-1.5"><Coffee className={`h-3.5 w-3.5 ${readOnly ? 'text-[#8f6d3a]' : 'text-[#c59b5b]'}`} /> {year === 2027 && month === 1 ? 'Jutro 6-12:30 / 7-13' : 'Jutro 6-12:30'}</span></th>
               <th className="text-left py-2 px-2 font-semibold"><span className="inline-flex items-center gap-1.5"><Sun className={`h-3.5 w-3.5 ${readOnly ? 'text-[#4f7a54]' : 'text-[#9ab39d]'}`} /> Opoldne 11-17</span></th>
               <th className="text-left py-2 px-2 font-semibold"><span className="inline-flex items-center gap-1.5"><Moon className={`h-3.5 w-3.5 ${readOnly ? 'text-[#3f6b7d]' : 'text-[#9ecbdd]'}`} /> Večer 15:30-22</span></th>
               <th className="text-left py-2 px-2 font-semibold"><span className={`inline-flex items-center gap-1.5 ${readOnly ? 'text-[#2b2622]/45' : 'text-white/40'}`}><X className="h-3.5 w-3.5" /> Prosto</span></th>
@@ -545,7 +546,7 @@ export default function BarTab({
               // Razvrsti aktivno osebje po smenah tega dne.
               const groups: Record<BarShift, string[]> = { MORNING: [], MIDDAY: [], EVENING: [], OFF: [] }
               for (const p of roster) {
-                if (!employedOn(endByName[p], day.date)) continue
+                if (!barStaffOnDuty(p, endByName[p], day.date)) continue
                 const shift = (day.assignments[p] || 'OFF') as BarShift
                 groups[shift].push(p)
               }
@@ -643,14 +644,14 @@ export default function BarTab({
                     {!holiday && sunday && <small style={{ display: 'block', color: '#28708d' }}>Dimanche</small>}
                   </td>
                   {visibleStaff.map((p) => {
-                    if (!employedOn(endByName[p], day.date)) return <td key={p} className="bc-cell" />
+                    if (!barStaffOnDuty(p, endByName[p], day.date)) return <td key={p} className="bc-cell" />
                     const shift = (day.assignments[p] || 'OFF') as BarShift
                     const leave = leaveByStaff[p]?.[dayNum]
                     if (leave) {
                       return (
                         <td key={p} className={`bc-cell ${leave.type === 'sick' ? 'bc-sick' : 'bc-leave'}`}>
                           {scheduleLeaveLabel(leave.type)}
-                          <small>{SHIFT_LABELS[shift]}</small>
+                          <small>{barShiftLabel(shift, day.date)}</small>
                         </td>
                       )
                     }
@@ -658,7 +659,7 @@ export default function BarTab({
                     const extras = barExtrasFor(day, p)
                     return (
                       <td key={p} className={`bc-cell ${cls}`}>
-                        {shift === 'OFF' ? 'Prosto' : SHIFT_LABELS[shift]}
+                        {shift === 'OFF' ? 'Prosto' : barShiftLabel(shift, day.date)}
                         {extras.map((e) => {
                           const pc = e.label.startsWith('Zajtrk') ? '#7c5628' : e.label.startsWith('Večer') ? '#4e7f92' : '#4f6a52'
                           return (
@@ -680,7 +681,7 @@ export default function BarTab({
           </tbody>
         </table>
         <div className="doc-legend">
-          <span className="lg"><span className="sw" style={{ background: '#f3e7d8', border: '1px solid #785224' }} /> Jutro 6-12:30</span>
+          <span className="lg"><span className="sw" style={{ background: '#f3e7d8', border: '1px solid #785224' }} /> {year === 2027 && month === 1 ? 'Jutro 6-12:30 / 7-13' : 'Jutro 6-12:30'}</span>
           <span className="lg"><span className="sw" style={{ background: '#e7eee7', border: '1px solid #446547' }} /> Opoldne 11-17</span>
           <span className="lg"><span className="sw" style={{ background: '#eaf5f9', border: '1px solid #4e7f92' }} /> Večer 15:30-22</span>
           <span className="lg"><span className="sw" style={{ background: '#f0e0da', border: '1px solid #975b45' }} /> Dopust</span>
@@ -724,12 +725,12 @@ export default function BarTab({
                   <td className="g-day">{DAY_NAMES_FR[weekday]}</td>
                   <td className="g-day">{dayNum} {MONTHS_FR[month - 1].slice(0, 4).toLowerCase()}.</td>
                   {visibleStaff.map((p) => {
-                    if (!employedOn(endByName[p], day.date)) return <td key={p} />
+                    if (!barStaffOnDuty(p, endByName[p], day.date)) return <td key={p} />
                     const shift = (day.assignments[p] || 'OFF') as BarShift
                     const extras = barExtrasFor(day, p)
                     return (
                       <td key={p}>
-                        {shift === 'OFF' ? '—' : SHIFT_LABELS_FR[shift]}
+                        {shift === 'OFF' ? '—' : barShiftLabelFr(shift, day.date)}
                         {extras.map((e) => (
                           <small key={e.label} style={{ display: 'block' }}>+ {e.labelFr}</small>
                         ))}
@@ -748,7 +749,7 @@ export default function BarTab({
           </tbody>
         </table>
         <div className="doc-legend">
-          <span><strong>Matin</strong> 6h-12h30 &nbsp;·&nbsp; <strong>Midi</strong> 11h-17h &nbsp;·&nbsp; <strong>Soir</strong> 15h30-22h &nbsp;·&nbsp; <strong>—</strong> Repos</span>
+          <span><strong>Matin</strong> {year === 2027 && month === 1 ? '6h-12h30 / 7h-13h' : '6h-12h30'} &nbsp;·&nbsp; <strong>Midi</strong> 11h-17h &nbsp;·&nbsp; <strong>Soir</strong> 15h30-22h &nbsp;·&nbsp; <strong>—</strong> Repos</span>
         </div>
       </div>
 
