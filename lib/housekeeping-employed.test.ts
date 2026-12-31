@@ -90,7 +90,7 @@ describe("January 2027 Eniki first six days, Christaline through 7 Jan", () => {
     assert.deepEqual(off.Eniki, [7, 14, 21, 28])
     assert.deepEqual(off.Felicia, [11, 18, 25])
     assert.deepEqual(housekeepingDay("2027-01-04"), {
-      Eniki: "AFTERNOON",
+      Eniki: "MORNING",
       Felicia: "AFTERNOON",
       Christaline: "MORNING",
     })
