@@ -161,10 +161,24 @@ export function getKitchenCore(year: number, month: number): KitchenStaff[] {
   return ['Anifa', 'Verginie', 'Angelina', 'Nazirah', 'Francia', 'Justin']
 }
 
+// Vali no longer works from 7 January 2027. She stays on the January roster so
+// 1–6 January history remains. From February 2027 she is off the kitchen rota.
+export const VALI_LEFT_FROM = '2027-01-07'
+
+export function kitchenStaffOnDuty(name: string, endDate: string | null | undefined, date: string): boolean {
+  if (name === 'Valencia Soaline' && date >= VALI_LEFT_FROM) return false
+  if (!endDate) return true
+  return date < endDate.slice(0, 10)
+}
+
 // Full active roster for display (columns, pills, hours): core + students
 // (students only from September 2026 / period C).
 export function getKitchenStudents(year: number, month: number): string[] {
   if (getKitchenPeriod(year, month) !== 'C') return []
+  // From February 2027 Vali is no longer in the kitchen.
+  if (year > 2027 || (year === 2027 && month >= 2)) {
+    return KITCHEN_STUDENTS.filter((s) => s !== 'Severin Avilaza' && s !== 'Noeline Anjara' && s !== 'Valencia Soaline')
+  }
   // From December 2026 Noli is no longer in the kitchen either.
   if (year > 2026 || (year === 2026 && month >= 12)) {
     return KITCHEN_STUDENTS.filter((s) => s !== 'Severin Avilaza' && s !== 'Noeline Anjara')
@@ -390,6 +404,10 @@ export function generateKitchenSchedule(year: number, month: number): DaySchedul
     }
     // 1 December 2026: Nazirah is on leave and Verginie is off, so Vali covers the morning.
     if (date === '2026-12-01' && assignments[VALI]) assignments[VALI] = 'MORNING'
+    // From 7 January 2027 Vali is gone. Other kitchen shifts stay as generated.
+    if (date >= VALI_LEFT_FROM && Object.prototype.hasOwnProperty.call(assignments, VALI)) {
+      assignments[VALI] = 'OFF'
+    }
     result.push({ date, assignments })
   }
 

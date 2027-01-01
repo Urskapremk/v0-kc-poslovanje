@@ -15,6 +15,7 @@ import {
   SHIFT_ORDER,
   generateKitchenSchedule,
   computeKitchenStats,
+  kitchenStaffOnDuty,
   type KitchenShift,
 } from '@/lib/kitchen'
 import { getLeaveRequests } from '@/app/actions/leave'
@@ -24,7 +25,7 @@ import { getHolidayName, isSunday } from '@/lib/holidays'
 import { summarizeMonthHours, type HoursBreakdown } from '@/lib/work-hours'
 import { HoursBreakdownLines } from '@/components/hours-breakdown-lines'
 import { themeFor, PILL, SWATCH, type SchedulePill } from '@/lib/schedule-theme'
-import { employedOn, endDatesFor, keptInMonth } from '@/lib/employment'
+import { endDatesFor, keptInMonth } from '@/lib/employment'
 import { defaultPrintFrom, printAfterDialog, printStartDay, printWithClass } from '@/lib/print-from'
 import { PrintFromDialog } from '@/components/print-from-dialog'
 
@@ -144,7 +145,7 @@ export default function KuhinjaTab({
     const map: Record<string, HoursBreakdown> = {}
     for (const p of roster) {
       const entries = schedule.map((day, i) => {
-        const shift = employedOn(endByName[p], day.date) ? ((day.assignments[p] || 'OFF') as KitchenShift) : null
+        const shift = kitchenStaffOnDuty(p, endByName[p], day.date) ? ((day.assignments[p] || 'OFF') as KitchenShift) : null
         const info = leaveByStaff[p]?.[i + 1]
         const sick = info?.type === 'sick'
         return { day: i + 1, hours: shift ? (SHIFT_HOURS[shift] ?? 0) : 0, onLeave: sick || (!!shift && shift !== 'OFF' && !!info), leaveType: info?.type }
@@ -194,7 +195,7 @@ export default function KuhinjaTab({
     let hours = 0
     schedule.forEach((day, i) => {
       if (day.date < printFrom) return
-      if (!employedOn(endByName[person], day.date)) return
+      if (!kitchenStaffOnDuty(person, endByName[person], day.date)) return
       const shift = (day.assignments[person] || 'OFF') as KitchenShift
       if (shift === 'OFF' || leaveByStaff[person]?.[i + 1]) return
       hours += SHIFT_HOURS[shift] ?? 0
@@ -508,7 +509,7 @@ export default function KuhinjaTab({
                     </div>
                   </td>
                   {visibleStaff.map((p) => {
-                    if (!employedOn(endByName[p], day.date)) {
+                    if (!kitchenStaffOnDuty(p, endByName[p], day.date)) {
                       return <td key={p} className="py-1.5 px-2 text-white/25">—</td>
                     }
                     const shift = (day.assignments[p] || 'OFF') as KitchenShift
@@ -561,7 +562,7 @@ export default function KuhinjaTab({
               // Razvrsti aktivno osebje po smenah tega dne.
               const groups: Record<KitchenShift, string[]> = { EARLY: [], MORNING: [], MIDDAY: [], AFTERNOON: [], EVENING: [], OFF: [] }
               for (const p of roster) {
-                if (!employedOn(endByName[p], day.date)) continue
+                if (!kitchenStaffOnDuty(p, endByName[p], day.date)) continue
                 const shift = (day.assignments[p] || 'OFF') as KitchenShift
                 const marked = leaveByStaff[p]?.[dayNum]
                 const onLeave = (marked?.type === 'sick') || (shift !== 'OFF' && !!marked)
@@ -662,7 +663,7 @@ export default function KuhinjaTab({
                     {!holiday && sunday && <small style={{ display: 'block', color: '#28708d' }}>Dimanche</small>}
                   </td>
                   {visibleStaff.map((p) => {
-                    if (!employedOn(endByName[p], day.date)) return <td key={p} className="kc-cell" />
+                    if (!kitchenStaffOnDuty(p, endByName[p], day.date)) return <td key={p} className="kc-cell" />
                     const shift = (day.assignments[p] || 'OFF') as KitchenShift
                     const rawLeave = leaveByStaff[p]?.[dayNum]
                     const leave = rawLeave && (rawLeave.type === 'sick' || shift !== 'OFF') ? rawLeave : undefined
@@ -731,7 +732,7 @@ export default function KuhinjaTab({
                   <td className="g-day">{DAY_NAMES_FR[weekday]}</td>
                   <td className="g-day">{dayNum} {MONTHS_FR[month - 1].slice(0, 4).toLowerCase()}.</td>
                   {visibleStaff.map((p) => {
-                    if (!employedOn(endByName[p], day.date)) return <td key={p} />
+                    if (!kitchenStaffOnDuty(p, endByName[p], day.date)) return <td key={p} />
                     const shift = (day.assignments[p] || 'OFF') as KitchenShift
                     const leave = shift !== 'OFF' && !!leaveByStaff[p]?.[dayNum]
                     return <td key={p}>{leave ? 'Congé' : shift === 'OFF' ? '—' : SHIFT_LABELS_FR[shift]}</td>
