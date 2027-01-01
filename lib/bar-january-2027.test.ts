@@ -56,6 +56,24 @@ describe("January 2027 bar rota", () => {
     assert.equal(barStaffOnDuty(FLAVI, null, "2027-01-07"), true)
   })
 
+  it("puts Sandia, Walas and Brigida on 7, 8 and 9 January while Flavi leaves after the 7th", () => {
+    for (const date of ["2027-01-07", "2027-01-08", "2027-01-09"]) {
+      const row = day(date)
+      assert.equal(row.assignments.Sandia, "MORNING", date)
+      assert.equal(row.assignments.Walas, "MORNING", date)
+      assert.equal(row.assignments[BRIGIDA], "MORNING", date)
+      assert.equal(barShiftLabel("MORNING", date), "Jutro 7-13")
+    }
+    assert.equal(day("2027-01-07").assignments[FLAVI], "MORNING")
+    assert.equal(barStaffOnDuty(FLAVI, null, "2027-01-07"), true)
+    assert.equal(day("2027-01-08").assignments[FLAVI], "OFF")
+    assert.equal(day("2027-01-09").assignments[FLAVI], "OFF")
+    assert.equal(barStaffOnDuty(FLAVI, null, "2027-01-08"), false)
+    assert.equal(barStaffOnDuty(FLAVI, null, "2027-01-09"), false)
+    assert.equal(day("2027-01-06").assignments.Sandia, "EVENING")
+    assert.equal(day("2027-01-10").assignments.Walas, "OFF")
+  })
+
   it("gives Sandia, Walas and Brigida 6 work days and the 7th day off", () => {
     assert.deepEqual(offDays("Sandia"), [...BAR_JANUARY_2027_OFF.Sandia])
     assert.deepEqual(offDays("Walas"), [...BAR_JANUARY_2027_OFF.Walas])

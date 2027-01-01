@@ -550,8 +550,10 @@ export function generateBarSchedule(year: number, month: number): BarDay[] {
 // January 2027 days off for the three who stay. Each works 6 days and is
 // off on the 7th, continuing the usual cycle from December. Off days are
 // staggered so at least two of them work every January day.
+// 9 January is a work day for Sandia so Sandia, Walas and Brigida all work
+// on 7, 8 and 9 January.
 export const BAR_JANUARY_2027_OFF: Record<string, readonly number[]> = {
-  Sandia: [2, 9, 16, 23, 30],
+  Sandia: [2, 16, 23, 30],
   Walas: [3, 10, 17, 24, 31],
   'Brigida Aoulati': [5, 12, 19, 26],
 }
@@ -563,7 +565,8 @@ function january2027Off(name: string, day: number): boolean {
 // Overlay the January 2027 bar order on the usual rota.
 // 1–6 January stay as generated. From 7 January through 31 January,
 // Sandia, Walas and Brigida work mornings only, with 6 work days and
-// the 7th day off. Flavi works the morning of 7 January, then she is off.
+// the 7th day off, except 9 January when Sandia also works.
+// Flavi works the morning of 7 January, then she is off.
 function applyBarJanuary2027(days: BarDay[]): BarDay[] {
   return days.map((day) => {
     if (day.date < BAR_JAN_MORNING_ONLY_FROM) {
