@@ -64,9 +64,35 @@ export function gardenersForMonth(year: number, month: number): Gardener[] {
 
 export const HOURS_PER_POST = 6.5
 
+// From 7 January 2027 through 31 January 2027 gardeners work on the garden
+// 07:00-12:00 and 14:00-17:00. Sundays in that span are free.
+export const GARDEN_JAN_SPLIT_FROM = '2027-01-07'
+export const GARDEN_JAN_SPLIT_TO = '2027-01-31'
+export const GARDEN_JAN_SPLIT_HOURS = 8
+export const GARDEN_JAN_SPLIT_LABEL = 'Vrt 07-12 / 14-17'
+export const GARDEN_JAN_SPLIT_LABEL_FR = 'Jardin 7h-12h / 14h-17h'
+
+export function isGardenJanuarySplit(date: string): boolean {
+  return date >= GARDEN_JAN_SPLIT_FROM && date <= GARDEN_JAN_SPLIT_TO
+}
+
+function isSundayIso(date: string): boolean {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(year, month - 1, day).getDay() === 0
+}
+
+export function gardenPostLabel(post: GardenPost, date: string, lang: 'sl' | 'fr' = 'sl'): string {
+  if (isGardenJanuarySplit(date) && post !== 'OFF') {
+    return lang === 'fr' ? GARDEN_JAN_SPLIT_LABEL_FR : GARDEN_JAN_SPLIT_LABEL
+  }
+  return lang === 'fr' ? POST_LABELS_FR[post] : POST_LABELS[post]
+}
+
 // Hours per worked post. All four posts now run 6.5h:
 // beach AM 06:00-12:30, beach PM 12:30-19:00, garden AM 07:00-13:30, garden PM 12:30-19:00.
-export function hoursForPost(_post: GardenPost): number {
+// January 2027 from the 7th: 07:00-12:00 and 14:00-17:00 = 8h.
+export function hoursForPost(_post: GardenPost, date?: string): number {
+  if (date && isGardenJanuarySplit(date)) return GARDEN_JAN_SPLIT_HOURS
   return HOURS_PER_POST
 }
 
@@ -202,7 +228,22 @@ export function generateGardenerSchedule(year: number, month: number): DaySchedu
     result.push({ date, assignments })
   }
 
-  return result
+  return applyGardenJanuary2027(result)
+}
+
+// Overlay January 2027 from the 7th: every gardener still on the generated
+// rota works the garden split day, and Sundays are free. Days 1–6 stay as
+// generated. Staff end dates and stored leave stay in the schedule UI.
+function applyGardenJanuary2027(days: DaySchedule[]): DaySchedule[] {
+  return days.map((day) => {
+    if (!isGardenJanuarySplit(day.date)) return day
+    const sunday = isSundayIso(day.date)
+    const assignments: Record<string, GardenPost> = { ...day.assignments }
+    for (const name of Object.keys(assignments)) {
+      assignments[name] = sunday ? 'OFF' : 'GARDEN_AM'
+    }
+    return { date: day.date, assignments }
+  })
 }
 
 /** Counts worked posts (each = 6h) and reserve days per gardener. */
@@ -215,7 +256,7 @@ export function computeGardenerStats(schedule: DaySchedule[]) {
       if (post === 'RESERVE') stats[g].reserve += 1
       else if (post && post !== 'OFF') {
         stats[g].shifts += 1
-        stats[g].hours += hoursForPost(post)
+        stats[g].hours += hoursForPost(post, day.date)
       }
     }
   }

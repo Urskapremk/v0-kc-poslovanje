@@ -1,7 +1,7 @@
 // Kdo dela dopoldan / popoldan po oddelkih — za razpored čiščenja WC in tušev.
 import { generateBarSchedule, type BarShift } from '@/lib/bar'
 import { generateKitchenSchedule, SHIFT_LABELS as KITCHEN_LABELS, type KitchenShift } from '@/lib/kitchen'
-import { generateGardenerSchedule, POST_LABELS, type GardenPost } from '@/lib/gardening'
+import { generateGardenerSchedule, gardenPostLabel, isGardenJanuarySplit, type GardenPost } from '@/lib/gardening'
 import { housekeepingDay, housekeepingLabels, type Shift as HkShift } from '@/lib/housekeeping'
 import { namesMatch } from '@/lib/leave'
 import type { ScheduleLike } from '@/lib/wc-cleaning'
@@ -121,7 +121,7 @@ function fromKitchen(shift: KitchenShift): StaffDayShift {
   }
 }
 
-function fromGarden(post: GardenPost): StaffDayShift {
+function fromGarden(post: GardenPost, date: string): StaffDayShift {
   if (post === 'OFF') {
     return {
       working: false,
@@ -131,13 +131,23 @@ function fromGarden(post: GardenPost): StaffDayShift {
       label: 'Prosto',
     }
   }
+  const label = gardenPostLabel(post, date)
+  if (isGardenJanuarySplit(date)) {
+    return {
+      working: true,
+      morning08: true,
+      afternoon17Primary: true,
+      afternoon17MiddayFallback: false,
+      label,
+    }
+  }
   if (post === 'BEACH_AM' || post === 'GARDEN_AM') {
     return {
       working: true,
       morning08: true,
       afternoon17Primary: false,
       afternoon17MiddayFallback: false,
-      label: POST_LABELS[post],
+      label,
     }
   }
   if (post === 'BEACH_PM' || post === 'GARDEN_PM') {
@@ -146,7 +156,7 @@ function fromGarden(post: GardenPost): StaffDayShift {
       morning08: false,
       afternoon17Primary: true,
       afternoon17MiddayFallback: false,
-      label: POST_LABELS[post],
+      label,
     }
   }
   // Rezerva — dela, primerno za popoldansko čiščenje
@@ -155,7 +165,7 @@ function fromGarden(post: GardenPost): StaffDayShift {
     morning08: false,
     afternoon17Primary: true,
     afternoon17MiddayFallback: false,
-    label: POST_LABELS[post],
+    label,
   }
 }
 
@@ -252,7 +262,7 @@ export function buildStaffShiftPlan(
       } else if (type === 'gardener') {
         const gDay = gardenByDate.get(date)
         const post = gDay ? findKey(gDay.assignments, name) ?? 'OFF' : 'OFF'
-        info = fromGarden(post as GardenPost)
+        info = fromGarden(post as GardenPost, date)
       } else {
         // Neznan tip — poskusi vse vire
         const hk = hkShiftOnDate(hkMap, date, name)
@@ -270,7 +280,7 @@ export function buildStaffShiftPlan(
         if (!info?.working) {
           const gDay = gardenByDate.get(date)
           const gp = gDay ? findKey(gDay.assignments, name) : undefined
-          if (gp && gp !== 'OFF') info = fromGarden(gp as GardenPost)
+          if (gp && gp !== 'OFF') info = fromGarden(gp as GardenPost, date)
         }
         if (!info) {
           info = {

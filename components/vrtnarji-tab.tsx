@@ -7,8 +7,7 @@ import { Calendar, Printer, Info, FileText, ChevronDown } from 'lucide-react'
 import {
   GARDENERS,
   gardenersForMonth,
-  POST_LABELS,
-  POST_LABELS_FR,
+  gardenPostLabel,
   hoursForPost,
   generateGardenerSchedule,
   computeGardenerStats,
@@ -94,7 +93,7 @@ export default function VrtnarjiTab({
         const post = away ? null : ((day.assignments[g] || 'OFF') as GardenPost)
         const worked = !!post && post !== 'OFF' && post !== 'RESERVE'
         const info = leaveByStaff[g]?.[i + 1]
-        return { day: i + 1, hours: worked ? hoursForPost(post) : 0, onLeave: !away && !!info, leaveType: info?.type }
+        return { day: i + 1, hours: worked ? hoursForPost(post, day.date) : 0, onLeave: !away && !!info, leaveType: info?.type }
       })
       map[g] = summarizeMonthHours(year, month, entries)
     }
@@ -541,7 +540,7 @@ export default function VrtnarjiTab({
                             title={LEAVE_TYPES[leave.type as LeaveType]?.sl}
                           >
                             <span className="font-semibold">{scheduleLeaveLabel(leave.type)}</span>
-                            <span className="text-[10px] opacity-70">{POST_LABELS[post]}</span>
+                            <span className="text-[10px] opacity-70">{gardenPostLabel(post, day.date)}</span>
                           </span>
                         ) : (
                           <span
@@ -555,7 +554,7 @@ export default function VrtnarjiTab({
                                     : pill.sage
                             }`}
                           >
-                            {POST_LABELS[post]}
+                            {gardenPostLabel(post, day.date)}
                           </span>
                         )}
                       </td>
@@ -612,7 +611,7 @@ export default function VrtnarjiTab({
                       return (
                         <td key={g} className={`gc-cell ${leave.type === 'sick' ? 'gc-sick' : 'gc-leave'}`}>
                           {scheduleLeaveLabel(leave.type)}
-                          <small>{POST_LABELS[post]}</small>
+                          <small>{gardenPostLabel(post, day.date)}</small>
                         </td>
                       )
                     }
@@ -627,7 +626,7 @@ export default function VrtnarjiTab({
                           : isGarden
                             ? 'gc-garden'
                             : 'gc-off'
-                    return <td key={g} className={`gc-cell ${cls}`}>{POST_LABELS[post]}</td>
+                    return <td key={g} className={`gc-cell ${cls}`}>{gardenPostLabel(post, day.date)}</td>
                   })}
                 </tr>
               )
@@ -688,7 +687,7 @@ export default function VrtnarjiTab({
                     if (!gardenerPresent(g, day.date, endByName[g])) return <td key={g} />
                     const post = (day.assignments[g] || 'OFF') as GardenPost
                     const leave = leaveByStaff[g]?.[dayNum]
-                    return <td key={g}>{leave ? 'Congé' : post === 'OFF' ? '—' : POST_LABELS_FR[post]}</td>
+                    return <td key={g}>{leave ? 'Congé' : post === 'OFF' ? '—' : gardenPostLabel(post, day.date, 'fr')}</td>
                   })}
                 </tr>
               )
@@ -702,7 +701,7 @@ export default function VrtnarjiTab({
           </tbody>
         </table>
         <div className="doc-legend">
-          <span><strong>Plage</strong> 6h-12h / 13h-19h &nbsp;·&nbsp; <strong>Jardin</strong> 7h-13h / 13h-19h &nbsp;·&nbsp; <strong>Réserve</strong> remplaçant &nbsp;·&nbsp; <strong>—</strong> Repos</span>
+          <span><strong>Plage</strong> 6h-12h / 13h-19h &nbsp;·&nbsp; <strong>Jardin</strong> {year === 2027 && month === 1 ? '7h-13h30 / 12h30-19h jusqu’au 6, puis 7h-12h / 14h-17h dès le 7' : '7h-13h / 13h-19h'} &nbsp;·&nbsp; <strong>Réserve</strong> remplaçant &nbsp;·&nbsp; <strong>—</strong> Repos</span>
         </div>
       </div>
 
