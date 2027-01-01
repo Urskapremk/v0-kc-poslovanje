@@ -687,7 +687,8 @@ export default function VrtnarjiTab({
                   {visibleGardeners.map((g) => {
                     if (!gardenerPresent(g, day.date, endByName[g])) return <td key={g} />
                     const post = (day.assignments[g] || 'OFF') as GardenPost
-                    return <td key={g}>{post === 'OFF' ? '—' : POST_LABELS_FR[post]}</td>
+                    const leave = leaveByStaff[g]?.[dayNum]
+                    return <td key={g}>{leave ? 'Congé' : post === 'OFF' ? '—' : POST_LABELS_FR[post]}</td>
                   })}
                 </tr>
               )

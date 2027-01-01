@@ -727,10 +727,11 @@ export default function BarTab({
                   {visibleStaff.map((p) => {
                     if (!barStaffOnDuty(p, endByName[p], day.date)) return <td key={p} />
                     const shift = (day.assignments[p] || 'OFF') as BarShift
-                    const extras = barExtrasFor(day, p)
+                    const leave = leaveByStaff[p]?.[dayNum]
+                    const extras = leave ? [] : barExtrasFor(day, p)
                     return (
                       <td key={p}>
-                        {shift === 'OFF' ? '—' : barShiftLabelFr(shift, day.date)}
+                        {leave ? 'Congé' : shift === 'OFF' ? '—' : barShiftLabelFr(shift, day.date)}
                         {extras.map((e) => (
                           <small key={e.label} style={{ display: 'block' }}>+ {e.labelFr}</small>
                         ))}

@@ -734,7 +734,7 @@ export default function KuhinjaTab({
                   {visibleStaff.map((p) => {
                     if (!kitchenStaffOnDuty(p, endByName[p], day.date)) return <td key={p} />
                     const shift = (day.assignments[p] || 'OFF') as KitchenShift
-                    const leave = shift !== 'OFF' && !!leaveByStaff[p]?.[dayNum]
+                    const leave = !!leaveByStaff[p]?.[dayNum]
                     return <td key={p}>{leave ? 'Congé' : shift === 'OFF' ? '—' : SHIFT_LABELS_FR[shift]}</td>
                   })}
                 </tr>

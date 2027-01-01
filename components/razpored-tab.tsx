@@ -597,9 +597,10 @@ export default function RazporedTab({
                     {roster.filter((name) => !selectedStaff || name === selectedStaff).map((name) => {
                       if (!employedOn(endByName[name], ds)) return <td key={name} className="sched-shift" />
                       const shift = (shifts[name] || 'OFF') as Shift
+                      const leave = leaveByStaff[name]?.[day]
                       return (
                         <td key={name} className="sched-shift">
-                                {shift === 'MORNING' ? housekeepingLabels(ds).morningFr : shift === 'AFTERNOON' ? housekeepingLabels(ds).afternoonFr : '—'}
+                                {leave ? 'Congé' : shift === 'MORNING' ? housekeepingLabels(ds).morningFr : shift === 'AFTERNOON' ? housekeepingLabels(ds).afternoonFr : '—'}
                         </td>
                       )
                     })}
