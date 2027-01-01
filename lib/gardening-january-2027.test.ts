@@ -30,7 +30,7 @@ describe("January 2027 gardener rota", () => {
     assert.equal(day("2027-01-03").assignments.KD, "OFF")
   })
 
-  it("puts every generated gardener on the garden split day from 7 January, except Sundays", () => {
+  it("puts Hijaldo, Maxim and Francelj on the split garden day from 7 January, and KD on 07-15, except Sundays", () => {
     for (let d = 7; d <= 31; d++) {
       const date = `2027-01-${String(d).padStart(2, "0")}`
       const row = day(date)
@@ -38,12 +38,17 @@ describe("January 2027 gardener rota", () => {
       for (const name of WORKING) {
         if (sunday) {
           assert.equal(row.assignments[name], "OFF", `${name} ${date}`)
-          assert.equal(gardenPostLabel(row.assignments[name], date), "Prosto")
+          assert.equal(gardenPostLabel(row.assignments[name], date, "sl", name), "Prosto")
         } else {
           assert.equal(row.assignments[name], "GARDEN_AM", `${name} ${date}`)
-          assert.equal(gardenPostLabel(row.assignments[name], date), "Vrt 07-12 / 14-17")
-          assert.equal(gardenPostLabel(row.assignments[name], date, "fr"), "Jardin 7h-12h / 14h-17h")
-          assert.equal(hoursForPost(row.assignments[name], date), 8)
+          if (name === "KD") {
+            assert.equal(gardenPostLabel(row.assignments[name], date, "sl", name), "Vrt 07-15")
+            assert.equal(gardenPostLabel(row.assignments[name], date, "fr", name), "Jardin 7h-15h")
+          } else {
+            assert.equal(gardenPostLabel(row.assignments[name], date, "sl", name), "Vrt 07-12 / 14-17")
+            assert.equal(gardenPostLabel(row.assignments[name], date, "fr", name), "Jardin 7h-12h / 14h-17h")
+          }
+          assert.equal(hoursForPost(row.assignments[name], date, name), 8)
         }
       }
     }

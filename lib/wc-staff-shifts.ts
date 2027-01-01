@@ -121,7 +121,7 @@ function fromKitchen(shift: KitchenShift): StaffDayShift {
   }
 }
 
-function fromGarden(post: GardenPost, date: string): StaffDayShift {
+function fromGarden(post: GardenPost, date: string, name?: string): StaffDayShift {
   if (post === 'OFF') {
     return {
       working: false,
@@ -131,12 +131,12 @@ function fromGarden(post: GardenPost, date: string): StaffDayShift {
       label: 'Prosto',
     }
   }
-  const label = gardenPostLabel(post, date)
+  const label = gardenPostLabel(post, date, 'sl', name)
   if (isGardenJanuarySplit(date)) {
     return {
       working: true,
       morning08: true,
-      afternoon17Primary: true,
+      afternoon17Primary: name !== 'KD',
       afternoon17MiddayFallback: false,
       label,
     }
@@ -262,7 +262,7 @@ export function buildStaffShiftPlan(
       } else if (type === 'gardener') {
         const gDay = gardenByDate.get(date)
         const post = gDay ? findKey(gDay.assignments, name) ?? 'OFF' : 'OFF'
-        info = fromGarden(post as GardenPost, date)
+        info = fromGarden(post as GardenPost, date, name)
       } else {
         // Neznan tip — poskusi vse vire
         const hk = hkShiftOnDate(hkMap, date, name)
@@ -280,7 +280,7 @@ export function buildStaffShiftPlan(
         if (!info?.working) {
           const gDay = gardenByDate.get(date)
           const gp = gDay ? findKey(gDay.assignments, name) : undefined
-          if (gp && gp !== 'OFF') info = fromGarden(gp as GardenPost, date)
+          if (gp && gp !== 'OFF') info = fromGarden(gp as GardenPost, date, name)
         }
         if (!info) {
           info = {

@@ -71,6 +71,10 @@ export const GARDEN_JAN_SPLIT_TO = '2027-01-31'
 export const GARDEN_JAN_SPLIT_HOURS = 8
 export const GARDEN_JAN_SPLIT_LABEL = 'Vrt 07-12 / 14-17'
 export const GARDEN_JAN_SPLIT_LABEL_FR = 'Jardin 7h-12h / 14h-17h'
+// KD always works 07:00-15:00.
+export const KD_JAN_LABEL = 'Vrt 07-15'
+export const KD_JAN_LABEL_FR = 'Jardin 7h-15h'
+export const KD_JAN_HOURS = 8
 
 export function isGardenJanuarySplit(date: string): boolean {
   return date >= GARDEN_JAN_SPLIT_FROM && date <= GARDEN_JAN_SPLIT_TO
@@ -81,8 +85,14 @@ function isSundayIso(date: string): boolean {
   return new Date(year, month - 1, day).getDay() === 0
 }
 
-export function gardenPostLabel(post: GardenPost, date: string, lang: 'sl' | 'fr' = 'sl'): string {
+export function gardenPostLabel(
+  post: GardenPost,
+  date: string,
+  lang: 'sl' | 'fr' = 'sl',
+  name?: string,
+): string {
   if (isGardenJanuarySplit(date) && post !== 'OFF') {
+    if (name === 'KD') return lang === 'fr' ? KD_JAN_LABEL_FR : KD_JAN_LABEL
     return lang === 'fr' ? GARDEN_JAN_SPLIT_LABEL_FR : GARDEN_JAN_SPLIT_LABEL
   }
   return lang === 'fr' ? POST_LABELS_FR[post] : POST_LABELS[post]
@@ -90,9 +100,9 @@ export function gardenPostLabel(post: GardenPost, date: string, lang: 'sl' | 'fr
 
 // Hours per worked post. All four posts now run 6.5h:
 // beach AM 06:00-12:30, beach PM 12:30-19:00, garden AM 07:00-13:30, garden PM 12:30-19:00.
-// January 2027 from the 7th: 07:00-12:00 and 14:00-17:00 = 8h.
-export function hoursForPost(_post: GardenPost, date?: string): number {
-  if (date && isGardenJanuarySplit(date)) return GARDEN_JAN_SPLIT_HOURS
+// January 2027 from the 7th: 07:00-12:00 and 14:00-17:00 = 8h. KD 07:00-15:00 = 8h.
+export function hoursForPost(_post: GardenPost, date?: string, name?: string): number {
+  if (date && isGardenJanuarySplit(date)) return name === 'KD' ? KD_JAN_HOURS : GARDEN_JAN_SPLIT_HOURS
   return HOURS_PER_POST
 }
 
@@ -256,7 +266,7 @@ export function computeGardenerStats(schedule: DaySchedule[]) {
       if (post === 'RESERVE') stats[g].reserve += 1
       else if (post && post !== 'OFF') {
         stats[g].shifts += 1
-        stats[g].hours += hoursForPost(post, day.date)
+        stats[g].hours += hoursForPost(post, day.date, g)
       }
     }
   }
